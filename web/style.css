@@ -1,0 +1,34 @@
+:root {
+  --bg: #ffffff;
+  --bg2: #aa4c0f;
+  --accent: #35779b;
+  --text: #002777;
+  --ok: #2e7d32;
+  --warn: #b71c1c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: sans-serif; line-height: 1.4; }
+header { background: var(--bg2); color: #fff; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; }
+.brand { color: #fff; font-size: 1.4rem; font-weight: bold; text-decoration: none; }
+.who { font-size: .85rem; }
+.who select { margin-left: .25rem; padding: .25rem; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.4rem; margin-top: 0; }
+a { color: var(--accent); }
+.card { display: block; border: 1px solid var(--accent); border-radius: .5rem; padding: .75rem 1rem; margin-bottom: .75rem; text-decoration: none; color: var(--text); }
+.card h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
+.muted { opacity: .75; font-size: .9rem; }
+.badge { display: inline-block; font-size: .75rem; padding: .1rem .5rem; border-radius: 1rem; color: #fff; margin-right: .25rem; }
+.badge.ok { background: var(--ok); }
+.badge.warn { background: var(--warn); }
+.badge.lead { background: var(--accent); }
+button, .btn { background: var(--accent); color: #fff; border: 0; border-radius: .4rem; padding: .6rem 1rem; font-size: 1rem; cursor: pointer; text-decoration: none; display: inline-block; }
+button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+button.danger { background: var(--warn); }
+button.small { padding: .2rem .6rem; font-size: .85rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+form label { display: block; margin-bottom: .75rem; font-weight: bold; }
+form input, form textarea { display: block; width: 100%; padding: .5rem; font: inherit; margin-top: .25rem; border: 1px solid var(--accent); border-radius: .3rem; }
+ul.people { list-style: none; padding: 0; }
+ul.people li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
+.note { background: #fff4e5; border-left: 4px solid var(--bg2); padding: .5rem .75rem; margin: .75rem 0; }

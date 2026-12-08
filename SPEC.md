@@ -44,7 +44,10 @@ Font: a default sans-serif font
 Features will come from the JIRA project:
 https://surlymonkey.atlassian.net/jira/software/projects/PD/boards/3?filter=&groupBy=none
 
-*Agent: Update the JIRA URL above to the correct URL for the MCP*
+Atlassian MCP: site `surlymonkey.atlassian.net`, cloudId `9a36c3f1-1f8c-40f7-8c7b-f4056fae4020`, project key `PD`.
+
+## Frontend
+Vanilla HTML/CSS/JS (ES modules, no build step) in `web/`. Hash-based routing. All backend calls go through `web/api.js` (mocked in Phase 1, `fetch` to API Gateway in Phase 3). Run locally with `python3 -m http.server` from `web/`.
 
 ## Project Phases
 ### Phase 1- UI

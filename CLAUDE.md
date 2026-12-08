@@ -7,7 +7,7 @@
 - Python 3.13 for API endpoint Lambdas
 - AWS Serverless stack: API Gateway, Lambda, DynamoDB
 - AWS CDK for defining and deploying infra
-- Frontend- TODO: need to pick a front-end framework that is simple to hook up to API Gateway REST API
+- Frontend: vanilla HTML/CSS/JS (no framework, no build step) in `web/`; API calls isolated in `web/api.js`
 - Email notifications: Requires investigation
 - User auth: AWS Cognito with social sign-in (GitHub, Google, Meta)
 - API will require authentication
@@ -44,6 +44,5 @@ This project will require tooling to talk to
 - AWS access keys should already exist in the `.env`
 
 ## TODO
-1. Select a frontend framework
 1. Check costs of using Cognito- there are < 10 users
 1. Email notifications- the options I can think of are AWS SES, using my personal email (mailbox.org) from Lambda, or an offline process that I can invoke locally.
