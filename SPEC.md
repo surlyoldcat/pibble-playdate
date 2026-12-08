@@ -79,7 +79,7 @@ TBD
 TBD
 
 ## Initial Agent Tasks
-1. Select frontend framework to use.
-2. Build frontend wireframe locally to choose layout, appearence, framework, etc.
-3. Update spec and claude files to reflect frontend choice.
-4. Prepare JIRA tickets for remaining Phase 1 work.
+1. [x] Select frontend framework to use.
+2. [x] Build frontend wireframe locally to choose layout, appearence, framework, etc.
+3. [x] Update spec and claude files to reflect frontend choice.
+4. [x] Prepare JIRA tickets for remaining Phase 1 work.
