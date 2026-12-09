@@ -30,7 +30,7 @@ Level and admin are independent. A `lead` is also a wrangler. Admins manage the 
 3. Only an admin can change a user's level.
 4. Users can add and remove themselves from events. Leaving is always allowed, including from a confirmed event (discouraged socially, not enforced).
 5. Event status is stored on the event and recomputed on every save (create, join, leave, level change).
-6. Only admins can create or delete events.
+6. Only admins can create, edit, or delete events.
 7. When an admin changes a user's level, upcoming events containing that user are rewritten: the user's embedded level is updated, and if the new level is `none` the user is removed from those events. Status is recomputed for each. Past events are left unchanged.
 
 ## Data Model (DynamoDB)
@@ -50,7 +50,7 @@ Single table, participants embedded in the event item.
 | Endpoint | Auth | Behavior |
 |---|---|---|
 | `GET /events`, `GET /events/{id}` | any user | list/detail with status and participants |
-| `POST /events`, `DELETE /events/{id}` | admin | rule 6 |
+| `POST /events`, `PUT /events/{id}`, `DELETE /events/{id}` | admin | rule 6 |
 | `PUT /events/{id}/participants/me` | wrangler/lead | join; 403 if level is `none` |
 | `DELETE /events/{id}/participants/me` | any participant | leave |
 | `GET /users/me` | any user | own profile and level |
