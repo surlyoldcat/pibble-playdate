@@ -32,6 +32,7 @@ def match_route(method, path):
     return None, None
 
 
+# Expects API Gateway payload format 1.0 (httpMethod/path); the HTTP API integration must pin it.
 def lambda_handler(event, context):
     handler, params = match_route(event.get("httpMethod"), event.get("path", ""))
     if handler is None:
