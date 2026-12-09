@@ -61,7 +61,9 @@ class PlayDateStack(Stack):
         table.grant_read_write_data(fn)
 
         api = apigw.HttpApi(self, "Api", api_name="playdate")
-        integration = integrations.HttpLambdaIntegration("RouterIntegration", fn)
+        integration = integrations.HttpLambdaIntegration(
+            "RouterIntegration", fn, payload_format_version=apigw.PayloadFormatVersion.VERSION_1_0
+        )
         for path, methods in ROUTES:
             api.add_routes(path=path, methods=methods, integration=integration)
 
