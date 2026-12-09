@@ -1,0 +1,275 @@
+openapi: 3.0.3
+info:
+  title: VBAS Doggo Playgroup Thingy API
+  version: 0.1.0
+  description: |
+    REST API for PlayDate events. All times are UTC ISO 8601; the UI converts to US Pacific.
+
+    Phase 2 auth is a placeholder: callers send `X-User-Id` and `X-User-Role` headers.
+    Phase 4 replaces this with Cognito. Requests without both headers are rejected (401).
+
+    Roles: `admin` (site admin, cannot sign up), `lead` (volunteer who can run events), `volunteer`.
+
+    Event rules: an event is confirmed with at least 3 participants including at least 1 lead.
+    A volunteer may leave only if the event starts more than 24h from now.
+
+servers:
+  - url: /
+
+security:
+  - placeholderUser: []
+    placeholderRole: []
+
+paths:
+  /events:
+    get:
+      summary: List events, soonest first
+      operationId: listEvents
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      summary: Create an event (lead only); the creator is signed up automatically
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /events/{eventId}:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+    get:
+      summary: Get one event with participants
+      operationId: getEvent
+      responses:
+        "200":
+          description: Event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Update an event (lead only)
+      operationId: updateEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Delete an event (lead only)
+      operationId: deleteEvent
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /events/{eventId}/signup:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+    put:
+      summary: Sign the calling user up for the event (idempotent; admin gets 403)
+      operationId: signup
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Remove the calling user from the event (only if more than 24h before start)
+      operationId: leave
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Event starts in 24h or less; contact the lead
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /events/{eventId}/participants/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+      - $ref: "#/components/parameters/userId"
+    delete:
+      summary: Remove any participant from the event (lead only; no 24h limit)
+      operationId: removeParticipant
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /users:
+    get:
+      summary: List volunteers
+      operationId: listUsers
+      responses:
+        "200":
+          description: Volunteers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/userId"
+    patch:
+      summary: Set a volunteer's lead and/or active flag (admin only)
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                isLead: { type: boolean }
+                isActive: { type: boolean }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  securitySchemes:
+    placeholderUser:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: Placeholder identity (Phase 2 only).
+    placeholderRole:
+      type: apiKey
+      in: header
+      name: X-User-Role
+      description: "Placeholder role (Phase 2 only): admin, lead, or volunteer."
+
+  parameters:
+    eventId:
+      name: eventId
+      in: path
+      required: true
+      schema: { type: string }
+    userId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing or invalid identity headers
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Role not allowed to do this
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+
+    User:
+      type: object
+      required: [id, name, isLead, isActive]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        isLead: { type: boolean }
+        isActive: { type: boolean }
+
+    EventInput:
+      type: object
+      required: [title, location, startsAt]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1 }
+        location: { type: string, minLength: 1 }
+        startsAt: { type: string, format: date-time, description: UTC }
+        notes: { type: string }
+
+    Event:
+      type: object
+      required: [id, title, location, startsAt, createdBy, participants, confirmed]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        location: { type: string }
+        startsAt: { type: string, format: date-time, description: UTC }
+        notes: { type: string }
+        createdBy: { type: string, description: User id of the lead who created it }
+        participants:
+          type: array
+          items: { $ref: "#/components/schemas/User" }
+        confirmed:
+          type: boolean
+          description: True when there are at least 3 participants and at least 1 lead.
