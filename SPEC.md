@@ -13,24 +13,53 @@ This should be a low-cost web app which fronts a serverless API backend on AWS.
 - Scalability and availability are not significant concerns. There will be <10 users, and this is just a helpful tool, not a paid SaaS product.
 - Event dates are stored as UTC date/times, but **always** displayed in US Pacific Coast timezone
 
-## Types of Users
-1. **admin**- there will be a single admin user. this will be a site admin/superuser. this user cannot sign up for Play Date events. this user will be defined at the system level (no registration.) This user will be called "admin" in documentation and specs.
-2. **volunteer**- these are the regular app users. they can register, sign up for events, view data, etc.  When I refer to "users" in features or documentation, it means these volunteer users.
+## User Entities
+A user has the following attributes:
+- userId
+- displayName
+- email (for notifications)
+- addedAt
+- level: `none` | `wrangler` | `lead` (default `none`)
+- isAdmin: boolean (default false)
 
-Volunteer users will have an Active/Inactive flag.
-
-## Volunteer Roles
-All volunteer users are in the "participant" role. This role means the user can sign up for Play Date events.
-
-"Leads" are a subset of users responsible for coordinating and leading Play Date sessions. Leads can create events and edit participants for an event. Leads can also Delete an event.
-
-The admin user is responsible for designating users as "leads".
+Level and admin are independent. A `lead` is also a wrangler. Admins manage the schedule and assign levels; being an admin does not by itself allow signing up for events.
 
 ## PlayDate Event Rules
-1. Any event requires at least 3 volunteers to sign up
-2. All events require at least 1 lead. In many cases, the Lead will actually create the event and sign themselves up. But the rule is "at least 1 Lead."
-3. (Advanced) Users can remove themselves from events if the event is more than 24h in the future. If there is less than 24h, they will need to contact the Lead for that event to be removed.
-4. Event notifications will have their own rules, TBD.
+1. An event is **confirmed** when it has at least 3 participants and at least 1 of them is a `lead`. Leads count toward the 3, so 3 leads confirms an event. Otherwise it is **unconfirmed**.
+2. Only users with level `wrangler` or `lead` may sign up for events. Users at level `none` cannot.
+3. Only an admin can change a user's level.
+4. Users can add and remove themselves from events. Leaving is always allowed, including from a confirmed event (discouraged socially, not enforced).
+5. Event status is stored on the event and recomputed on every save (create, join, leave, level change).
+6. Only admins can create or delete events.
+7. When an admin changes a user's level, upcoming events containing that user are rewritten: the user's embedded level is updated, and if the new level is `none` the user is removed from those events. Status is recomputed for each. Past events are left unchanged.
+
+## Data Model (DynamoDB)
+Single table, participants embedded in the event item.
+
+| PK | SK | Attributes |
+|---|---|---|
+| `USER#<userId>` | `PROFILE` | displayName, email, addedAt, level, isAdmin |
+| `EVENT#<eventId>` | `EVENT` | title, startsAt (UTC), status, participants, gsi1pk=`EVENT`, gsi1sk=startsAt |
+
+- `participants` is a list of `{userId, displayName, level}`. Level is copied in at join time so status can be computed from the event item alone.
+- GSI1 (`gsi1pk`, `gsi1sk`) lists events by date.
+- No version attribute or optimistic locking; concurrent writes are not a concern at this scale.
+- Level changes (rule 7) find upcoming events with a GSI1 query on `startsAt >= now`.
+
+## API Behavior
+| Endpoint | Auth | Behavior |
+|---|---|---|
+| `GET /events`, `GET /events/{id}` | any user | list/detail with status and participants |
+| `POST /events`, `DELETE /events/{id}` | admin | rule 6 |
+| `PUT /events/{id}/participants/me` | wrangler/lead | join; 403 if level is `none` |
+| `DELETE /events/{id}/participants/me` | any participant | leave |
+| `GET /users/me` | any user | own profile and level |
+| `GET /users` | admin | list users |
+| `PUT /users/{id}/level` | admin | set level; applies rule 7 |
+
+Participant changes are only ever made to the caller's own membership (`/participants/me`); no userId is accepted in the request body.
+
+A read-only "reporter" role is out of scope for now.
 
 ## Appearance
 This should follow the VBAS color scheme (from https://thevbas.org). 

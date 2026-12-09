@@ -5,20 +5,22 @@ info:
   description: |
     REST API for PlayDate events. All times are UTC ISO 8601; the UI converts to US Pacific.
 
-    Phase 2 auth is a placeholder: callers send `X-User-Id` and `X-User-Role` headers.
-    Phase 4 replaces this with Cognito. Requests without both headers are rejected (401).
+    Phase 2 auth is a placeholder: callers send an `X-User-Id` header.
+    Phase 4 replaces this with Cognito. Requests without the header are rejected (401).
+    The user's `level` and `isAdmin` flag are read from the user record, not from the request.
 
-    Roles: `admin` (site admin, cannot sign up), `lead` (volunteer who can run events), `volunteer`.
+    Levels: `none`, `wrangler`, `lead` (a lead is also a wrangler). `isAdmin` is independent of level.
+    Only wranglers and leads can sign up for events. Admins create/delete events and set levels.
 
-    Event rules: an event is confirmed with at least 3 participants including at least 1 lead.
-    A volunteer may leave only if the event starts more than 24h from now.
+    Event rules: an event is `confirmed` with at least 3 participants including at least 1 lead,
+    otherwise `unconfirmed`. Status is stored on the event and recomputed on every save.
+    Users can leave any event at any time.
 
 servers:
   - url: /
 
 security:
   - placeholderUser: []
-    placeholderRole: []
 
 paths:
   /events:
@@ -35,7 +37,7 @@ paths:
                 items: { $ref: "#/components/schemas/Event" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
-      summary: Create an event (lead only); the creator is signed up automatically
+      summary: Create an event (admin only)
       operationId: createEvent
       requestBody:
         required: true
@@ -67,7 +69,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
-      summary: Update an event (lead only)
+      summary: Update an event title, location, time or notes (admin only)
       operationId: updateEvent
       requestBody:
         required: true
@@ -85,7 +87,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
-      summary: Delete an event (lead only)
+      summary: Delete an event (admin only)
       operationId: deleteEvent
       responses:
         "204": { description: Deleted }
@@ -93,12 +95,12 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /events/{eventId}/signup:
+  /events/{eventId}/participants/me:
     parameters:
       - $ref: "#/components/parameters/eventId"
     put:
-      summary: Sign the calling user up for the event (idempotent; admin gets 403)
-      operationId: signup
+      summary: Sign the calling user up for the event (idempotent; 403 unless level is wrangler or lead)
+      operationId: join
       responses:
         "200":
           description: Updated event
@@ -109,7 +111,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
-      summary: Remove the calling user from the event (only if more than 24h before start)
+      summary: Remove the calling user from the event (always allowed)
       operationId: leave
       responses:
         "200":
@@ -119,60 +121,53 @@ paths:
               schema: { $ref: "#/components/schemas/Event" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409":
-          description: Event starts in 24h or less; contact the lead
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Error" }
-
-  /events/{eventId}/participants/{userId}:
-    parameters:
-      - $ref: "#/components/parameters/eventId"
-      - $ref: "#/components/parameters/userId"
-    delete:
-      summary: Remove any participant from the event (lead only; no 24h limit)
-      operationId: removeParticipant
-      responses:
-        "200":
-          description: Updated event
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Event" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
 
   /users:
     get:
-      summary: List volunteers
+      summary: List users (admin only)
       operationId: listUsers
       responses:
         "200":
-          description: Volunteers
+          description: Users
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
-  /users/{userId}:
+  /users/me:
+    get:
+      summary: Get the calling user's profile and level
+      operationId: getMe
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/{userId}/level:
     parameters:
       - $ref: "#/components/parameters/userId"
-    patch:
-      summary: Set a volunteer's lead and/or active flag (admin only)
-      operationId: updateUser
+    put:
+      summary: |
+        Set a user's level (admin only). Upcoming events containing the user are rewritten:
+        the embedded level is updated, the user is removed if the new level is `none`,
+        and event status is recomputed. Past events are unchanged.
+      operationId: setUserLevel
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              minProperties: 1
+              required: [level]
               additionalProperties: false
               properties:
-                isLead: { type: boolean }
-                isActive: { type: boolean }
+                level: { $ref: "#/components/schemas/Level" }
       responses:
         "200":
           description: Updated user
@@ -191,11 +186,6 @@ components:
       in: header
       name: X-User-Id
       description: Placeholder identity (Phase 2 only).
-    placeholderRole:
-      type: apiKey
-      in: header
-      name: X-User-Role
-      description: "Placeholder role (Phase 2 only): admin, lead, or volunteer."
 
   parameters:
     eventId:
@@ -221,7 +211,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     Forbidden:
-      description: Role not allowed to do this
+      description: Not allowed (not an admin, or level is none)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -238,14 +228,28 @@ components:
       properties:
         message: { type: string }
 
+    Level:
+      type: string
+      enum: [none, wrangler, lead]
+
     User:
       type: object
-      required: [id, name, isLead, isActive]
+      required: [userId, displayName, email, addedAt, level, isAdmin]
       properties:
-        id: { type: string }
-        name: { type: string }
-        isLead: { type: boolean }
-        isActive: { type: boolean }
+        userId: { type: string }
+        displayName: { type: string }
+        email: { type: string, format: email }
+        addedAt: { type: string, format: date-time, description: UTC }
+        level: { $ref: "#/components/schemas/Level" }
+        isAdmin: { type: boolean }
+
+    Participant:
+      type: object
+      required: [userId, displayName, level]
+      properties:
+        userId: { type: string }
+        displayName: { type: string }
+        level: { $ref: "#/components/schemas/Level" }
 
     EventInput:
       type: object
@@ -259,17 +263,17 @@ components:
 
     Event:
       type: object
-      required: [id, title, location, startsAt, createdBy, participants, confirmed]
+      required: [id, title, location, startsAt, status, participants]
       properties:
         id: { type: string }
         title: { type: string }
         location: { type: string }
         startsAt: { type: string, format: date-time, description: UTC }
         notes: { type: string }
-        createdBy: { type: string, description: User id of the lead who created it }
+        status:
+          type: string
+          enum: [confirmed, unconfirmed]
+          description: Confirmed when there are at least 3 participants and at least 1 lead.
         participants:
           type: array
-          items: { $ref: "#/components/schemas/User" }
-        confirmed:
-          type: boolean
-          description: True when there are at least 3 participants and at least 1 lead.
+          items: { $ref: "#/components/schemas/Participant" }
