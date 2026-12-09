@@ -27,14 +27,12 @@ This project will require tooling to talk to
 ## Coding Guidelines
 - For Python, use `uv` as the package manager. Do not use `pip` unless absolutely necessary.
 - Follow all Python best practices for structuring projects.
-- Favor using the Python standard libraries over 3rd party packages. When in doubt, prompt me to make decisions about packages.
-- We will use git for checkpointing, but only after achieving milestones. Prompt me to commit after we finish a task or feature.
+- Use git for version control and checkpoints.
 - Keep the code simple. No over-engineering. Code should be simple and readable. 
 - Limit code comments- this is not shared production code. Simpler is better.
 - Always ensure that no sensitive files or data is committed to git- use `.gitignore` to exclude things like `.env` files, API keys, or other credentials.
 - The agent may create GitHub pull requests, with **short** descriptions, and prompt the user before submitting the PR.
-- Each project phase should be done in a new feature branch.
-- 
+- For work tracked in JIRA, each feature branch and PR should correspond to a single JIRA work item. 
 
 
 ## Agent Resources
