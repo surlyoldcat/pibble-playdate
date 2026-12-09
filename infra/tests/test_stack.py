@@ -1,0 +1,59 @@
+import aws_cdk as cdk
+import pytest
+from aws_cdk.assertions import Match, Template
+
+from stack import ROUTES, PlayDateStack
+
+
+@pytest.fixture(scope="module")
+def template():
+    return Template.from_stack(PlayDateStack(cdk.App(), "Test"))
+
+
+def test_table(template):
+    template.has_resource_properties(
+        "AWS::DynamoDB::Table",
+        {
+            "TableName": "playdate",
+            "BillingMode": "PAY_PER_REQUEST",
+            "KeySchema": [
+                {"AttributeName": "PK", "KeyType": "HASH"},
+                {"AttributeName": "SK", "KeyType": "RANGE"},
+            ],
+            "GlobalSecondaryIndexes": [
+                {
+                    "IndexName": "GSI1",
+                    "KeySchema": [
+                        {"AttributeName": "GSI1PK", "KeyType": "HASH"},
+                        {"AttributeName": "GSI1SK", "KeyType": "RANGE"},
+                    ],
+                    "Projection": {"ProjectionType": "ALL"},
+                }
+            ],
+        },
+    )
+    template.has_resource("AWS::DynamoDB::Table", {"DeletionPolicy": "Retain"})
+
+
+def test_lambda(template):
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {
+            "Handler": "playdate.router.lambda_handler",
+            "Runtime": "python3.13",
+            "Environment": {"Variables": {"TABLE_NAME": Match.any_value()}},
+        },
+    )
+
+
+def test_routes(template):
+    expected = {f"{m.value} {path}" for path, methods in ROUTES for m in methods}
+    assert len(expected) == 10
+    routes = template.find_resources("AWS::ApiGatewayV2::Route")
+    actual = {r["Properties"]["RouteKey"] for r in routes.values()}
+    assert actual == expected
+
+
+def test_outputs(template):
+    template.has_output("ApiUrl", {})
+    template.has_output("TableName", {})
