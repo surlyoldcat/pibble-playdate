@@ -1,0 +1,69 @@
+from pathlib import Path
+
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_apigatewayv2 as apigw
+from aws_cdk import aws_apigatewayv2_integrations as integrations
+from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_lambda as _lambda
+from constructs import Construct
+
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+
+ROUTES = [
+    ("/events", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
+    (
+        "/events/{eventId}",
+        [apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE],
+    ),
+    (
+        "/events/{eventId}/participants/me",
+        [apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE],
+    ),
+    ("/users", [apigw.HttpMethod.GET]),
+    ("/users/me", [apigw.HttpMethod.GET]),
+    ("/users/{userId}/level", [apigw.HttpMethod.PUT]),
+]
+
+
+class PlayDateStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+
+        table = dynamodb.Table(
+            self,
+            "Table",
+            table_name="playdate",
+            partition_key=dynamodb.Attribute(name="PK", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="SK", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=False
+            ),
+            removal_policy=RemovalPolicy.RETAIN,
+        )
+        table.add_global_secondary_index(
+            index_name="GSI1",
+            partition_key=dynamodb.Attribute(name="GSI1PK", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="GSI1SK", type=dynamodb.AttributeType.STRING),
+            projection_type=dynamodb.ProjectionType.ALL,
+        )
+
+        fn = _lambda.Function(
+            self,
+            "RouterFunction",
+            runtime=_lambda.Runtime.PYTHON_3_13,
+            handler="playdate.router.lambda_handler",
+            code=_lambda.Code.from_asset(str(SRC_DIR), exclude=["**/__pycache__", "*.pyc"]),
+            memory_size=256,
+            timeout=Duration.seconds(10),
+            environment={"TABLE_NAME": table.table_name},
+        )
+        table.grant_read_write_data(fn)
+
+        api = apigw.HttpApi(self, "Api", api_name="playdate")
+        integration = integrations.HttpLambdaIntegration("RouterIntegration", fn)
+        for path, methods in ROUTES:
+            api.add_routes(path=path, methods=methods, integration=integration)
+
+        CfnOutput(self, "ApiUrl", value=api.api_endpoint)
+        CfnOutput(self, "TableName", value=table.table_name)
