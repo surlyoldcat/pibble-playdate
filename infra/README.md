@@ -4,7 +4,7 @@ Python CDK app: DynamoDB table `playdate` (+ `GSI1`), one router Lambda (`playda
 
 The stack also hosts `web/` from a private S3 bucket behind CloudFront (HTTPS, default `*.cloudfront.net` certificate, Origin Access Control). `cdk deploy` uploads the site, writes `config.js` with the deployed API URL, and invalidates the CloudFront cache; the URL is the `WebsiteUrl` output. The repo's own `web/config.js` is only used for local runs.
 
-A Cognito user pool (Lite tier, email + password, self sign-up) with a hosted login domain (`pibble-playdate`) and a public web app client (authorization code + PKCE, callbacks to the CloudFront URL and `http://localhost:8000/`). Outputs: `UserPoolId`, `UserPoolClientId`, `CognitoDomainUrl`. The API does not check tokens yet.
+A Cognito user pool (Lite tier, email + password, self sign-up) with a hosted login domain (`pibble-playdate`) and a public web app client (authorization code + PKCE, callbacks to the CloudFront URL and `http://localhost:8000/`). Outputs: `UserPoolId`, `UserPoolClientId`, `CognitoDomainUrl`. The app client also allows `ADMIN_USER_PASSWORD_AUTH`, which needs AWS credentials, so tests and scripts can get tokens. Every API route requires a Cognito token (HTTP API JWT authorizer, audience = the web client). CORS allows only the CloudFront URL and `http://localhost:8000`.
 
 Run from `infra/`:
 

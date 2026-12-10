@@ -4,6 +4,7 @@ from typing import Any
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 from playdate.types import Item
 
@@ -113,3 +114,16 @@ def list_invites() -> list[Item]:
 
 def delete_invite(email: str) -> None:
     table().delete_item(Key=_invite_key(email))
+
+
+def mark_invite_used(email: str) -> None:
+    try:
+        table().update_item(
+            Key=_invite_key(email),
+            UpdateExpression="SET usedAt = :now",
+            ConditionExpression="attribute_exists(PK) AND attribute_not_exists(usedAt)",
+            ExpressionAttributeValues={":now": now_iso()},
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise

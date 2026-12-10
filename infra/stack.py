@@ -3,6 +3,7 @@ from typing import Any
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_apigatewayv2 as apigw
+from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
@@ -83,29 +84,6 @@ class PlayDateStack(Stack):
         )
         table.grant_read_data(pre_sign_up_fn)
 
-        api = apigw.HttpApi(
-            self,
-            "Api",
-            api_name="playdate",
-            cors_preflight=apigw.CorsPreflightOptions(
-                allow_origins=["*"],
-                allow_methods=[
-                    apigw.CorsHttpMethod.GET,
-                    apigw.CorsHttpMethod.POST,
-                    apigw.CorsHttpMethod.PUT,
-                    apigw.CorsHttpMethod.DELETE,
-                    apigw.CorsHttpMethod.OPTIONS,
-                ],
-                allow_headers=["Content-Type", "X-User-Id"],
-                max_age=Duration.hours(1),
-            ),
-        )
-        integration = integrations.HttpLambdaIntegration(
-            "RouterIntegration", fn, payload_format_version=apigw.PayloadFormatVersion.VERSION_1_0
-        )
-        for path, methods in ROUTES:
-            api.add_routes(path=path, methods=methods, integration=integration)
-
         site_bucket = s3.Bucket(
             self,
             "SiteBucket",
@@ -124,20 +102,8 @@ class PlayDateStack(Stack):
             ),
             price_class=cloudfront.PriceClass.PRICE_CLASS_100,
         )
-        s3deploy.BucketDeployment(
-            self,
-            "SiteDeployment",
-            destination_bucket=site_bucket,
-            distribution=distribution,
-            sources=[
-                s3deploy.Source.asset(str(WEB_DIR), exclude=["config.js"]),
-                s3deploy.Source.data(
-                    "config.js", f'export const API_URL = "{api.api_endpoint}";\n'
-                ),
-            ],
-        )
-
-        site_url = f"https://{distribution.distribution_domain_name}/"
+        site_origin = f"https://{distribution.distribution_domain_name}"
+        site_url = f"{site_origin}/"
         user_pool = cognito.UserPool(
             self,
             "UserPool",
@@ -166,7 +132,7 @@ class PlayDateStack(Stack):
             "WebClient",
             user_pool_client_name="playdate-web",
             generate_secret=False,
-            auth_flows=cognito.AuthFlow(user_srp=True),
+            auth_flows=cognito.AuthFlow(user_srp=True, admin_user_password=True),
             o_auth=cognito.OAuthSettings(
                 flows=cognito.OAuthFlows(authorization_code_grant=True),
                 scopes=[
@@ -184,8 +150,49 @@ class PlayDateStack(Stack):
             prevent_user_existence_errors=True,
         )
 
+        api = apigw.HttpApi(
+            self,
+            "Api",
+            api_name="playdate",
+            default_authorizer=authorizers.HttpJwtAuthorizer(
+                "CognitoAuthorizer",
+                f"https://cognito-idp.{self.region}.amazonaws.com/{user_pool.user_pool_id}",
+                jwt_audience=[user_pool_client.user_pool_client_id],
+            ),
+            cors_preflight=apigw.CorsPreflightOptions(
+                allow_origins=[site_origin, LOCAL_SITE_URL.rstrip("/")],
+                allow_methods=[
+                    apigw.CorsHttpMethod.GET,
+                    apigw.CorsHttpMethod.POST,
+                    apigw.CorsHttpMethod.PUT,
+                    apigw.CorsHttpMethod.DELETE,
+                    apigw.CorsHttpMethod.OPTIONS,
+                ],
+                allow_headers=["Content-Type", "Authorization"],
+                max_age=Duration.hours(1),
+            ),
+        )
+        integration = integrations.HttpLambdaIntegration(
+            "RouterIntegration", fn, payload_format_version=apigw.PayloadFormatVersion.VERSION_1_0
+        )
+        for path, methods in ROUTES:
+            api.add_routes(path=path, methods=methods, integration=integration)
+
+        s3deploy.BucketDeployment(
+            self,
+            "SiteDeployment",
+            destination_bucket=site_bucket,
+            distribution=distribution,
+            sources=[
+                s3deploy.Source.asset(str(WEB_DIR), exclude=["config.js"]),
+                s3deploy.Source.data(
+                    "config.js", f'export const API_URL = "{api.api_endpoint}";\n'
+                ),
+            ],
+        )
+
         CfnOutput(self, "ApiUrl", value=api.api_endpoint)
-        CfnOutput(self, "WebsiteUrl", value=f"https://{distribution.distribution_domain_name}")
+        CfnOutput(self, "WebsiteUrl", value=site_origin)
         CfnOutput(self, "TableName", value=table.table_name)
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
         CfnOutput(self, "UserPoolClientId", value=user_pool_client.user_pool_client_id)

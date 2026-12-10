@@ -12,6 +12,7 @@ from moto import mock_aws
 
 from playdate import repo
 from playdate.router import lambda_handler
+from tests.conftest import claims_context
 
 API_URL = os.environ.get("PLAYDATE_API_URL")
 
@@ -79,7 +80,7 @@ def local_call(
     event = {
         "httpMethod": method,
         "path": path,
-        "headers": {"X-User-Id": user} if user else None,
+        "requestContext": claims_context(user),
         "body": json.dumps(body) if body is not None else None,
     }
     resp = lambda_handler(event, None)

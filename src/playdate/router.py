@@ -18,6 +18,7 @@ ROUTES = [
     ("DELETE", "/events/{eventId}/participants/me", participants.leave),
     ("GET", "/users", users.list_users),
     ("GET", "/users/me", users.get_me),
+    ("PUT", "/users/me", users.update_me),
     ("PUT", "/users/{userId}/level", users.set_user_level),
     ("GET", "/invites", invites.list_invites),
     ("POST", "/invites", invites.create_invite),
@@ -46,7 +47,7 @@ def lambda_handler(event: Item, context: Any) -> Response:
 
     caller = get_caller(event)
     if caller is None:
-        return error(401, "Missing or invalid X-User-Id header")
+        return error(401, "Unauthorized")
 
     body = None
     if event.get("body"):

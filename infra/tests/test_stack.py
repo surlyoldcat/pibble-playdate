@@ -64,9 +64,9 @@ def test_cors(template: Template) -> None:
         "AWS::ApiGatewayV2::Api",
         {
             "CorsConfiguration": {
-                "AllowOrigins": ["*"],
+                "AllowOrigins": [Match.any_value(), "http://localhost:8000"],
                 "AllowMethods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "AllowHeaders": ["Content-Type", "X-User-Id"],
+                "AllowHeaders": ["Content-Type", "Authorization"],
                 "MaxAge": 3600,
             }
         },
@@ -173,3 +173,16 @@ def test_pre_sign_up_trigger(template: Template) -> None:
     template.has_resource_properties(
         "AWS::Cognito::UserPool", {"LambdaConfig": {"PreSignUp": Match.any_value()}}
     )
+
+
+def test_jwt_authorizer_on_all_routes(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Authorizer",
+        {
+            "AuthorizerType": "JWT",
+            "IdentitySource": ["$request.header.Authorization"],
+            "JwtConfiguration": {"Audience": [Match.any_value()], "Issuer": Match.any_value()},
+        },
+    )
+    routes = template.find_resources("AWS::ApiGatewayV2::Route")
+    assert routes and all(r["Properties"].get("AuthorizationType") == "JWT" for r in routes.values())

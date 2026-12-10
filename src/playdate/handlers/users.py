@@ -5,6 +5,8 @@ from playdate.responses import error, json_response
 from playdate.rules import LEVELS, compute_status
 from playdate.types import Item, Response
 
+MAX_DISPLAY_NAME = 50
+
 
 def list_users(caller: Item, params: dict[str, str], body: Any) -> Response:
     if not caller["isAdmin"]:
@@ -13,6 +15,24 @@ def list_users(caller: Item, params: dict[str, str], body: Any) -> Response:
 
 
 def get_me(caller: Item, params: dict[str, str], body: Any) -> Response:
+    return json_response(200, caller)
+
+
+def update_me(caller: Item, params: dict[str, str], body: Any) -> Response:
+    name = body.get("displayName") if isinstance(body, dict) and set(body) == {"displayName"} else None
+    name = name.strip() if isinstance(name, str) else ""
+    if not 1 <= len(name) <= MAX_DISPLAY_NAME:
+        return error(400, f'Body must be {{"displayName": "<1-{MAX_DISPLAY_NAME} characters>"}}')
+
+    caller["displayName"] = name
+    repo.put_user(caller)
+    for event in repo.list_upcoming_events():
+        mine = [p for p in event["participants"] if p["userId"] == caller["userId"]]
+        if not mine:
+            continue
+        for p in mine:
+            p["displayName"] = name
+        repo.put_event(event)
     return json_response(200, caller)
 
 

@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from tests.integration.conftest import ApiCall, iso
+from tests.integration.conftest import API_URL, ApiCall, iso
 
 
 def new_event(api: ApiCall, days: int = 30, **overrides: Any) -> dict[str, Any]:
@@ -28,7 +28,6 @@ def get(api: ApiCall, event_id: str) -> dict[str, Any]:
 
 def test_auth(api: ApiCall) -> None:
     assert api("GET", "/events")[0] == 401
-    assert api("GET", "/events", "nobody")[0] == 401
     assert api("GET", "/users/me")[0] == 401
     body = {"title": "T", "location": "L", "startsAt": iso(5)}
     assert api("POST", "/events", "lead1", body)[0] == 403
@@ -179,3 +178,15 @@ def test_invites_endpoints(api: ApiCall) -> None:
     finally:
         assert api("DELETE", f"/invites/{email}", "admin")[0] == 204
     assert email not in {i["email"] for i in api("GET", "/invites", "admin")[1]}
+
+
+@pytest.mark.skipif(bool(API_URL), reason="needs Cognito tokens for a new user (PD-38)")
+def test_first_call_creates_profile_and_uses_invite(api: ApiCall) -> None:
+    assert api("POST", "/invites", "admin", {"email": "newcomer@example.com"})[0] == 201
+    status, me = api("GET", "/users/me", "newcomer")
+    assert status == 200 and me["level"] == "none" and me["email"] == "newcomer@example.com"
+    invites = {i["email"]: i for i in api("GET", "/invites", "admin")[1]}
+    assert invites["newcomer@example.com"]["usedAt"]
+    assert api("DELETE", "/invites/newcomer@example.com", "admin")[0] == 409
+    status, me = api("PUT", "/users/me", "newcomer", {"displayName": "Nova"})
+    assert status == 200 and api("GET", "/users/me", "newcomer")[1]["displayName"] == "Nova"

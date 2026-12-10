@@ -52,6 +52,12 @@ FUTURE2 = "2999-02-01T18:00:00Z"
 PAST = "2000-01-01T18:00:00Z"
 
 
+def claims_context(user_id: str | None, email: str | None = None) -> Store | None:
+    if not user_id:
+        return None
+    return {"authorizer": {"claims": {"sub": user_id, "email": email or f"{user_id}@example.com"}}}
+
+
 @pytest.fixture
 def db(monkeypatch: pytest.MonkeyPatch) -> Store:
     store = {"users": {u["userId"]: copy.deepcopy(u) for u in USERS}, "events": {}, "invites": {}}
@@ -91,6 +97,12 @@ def db(monkeypatch: pytest.MonkeyPatch) -> Store:
         repo,
         "list_invites",
         lambda: copy.deepcopy(sorted(store["invites"].values(), key=lambda i: i["email"])),
+    )
+    monkeypatch.setattr(
+        repo,
+        "mark_invite_used",
+        lambda email: email in store["invites"]
+        and store["invites"][email].setdefault("usedAt", "2026-06-01T00:00:00Z"),
     )
     monkeypatch.setattr(repo, "delete_invite", lambda email: store["invites"].pop(email, None))
     return store
