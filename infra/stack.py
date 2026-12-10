@@ -6,6 +6,7 @@ from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_lambda as _lambda
 from aws_cdk import aws_s3 as s3
@@ -14,6 +15,8 @@ from constructs import Construct
 
 SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+LOCAL_SITE_URL = "http://localhost:8000/"
+COGNITO_DOMAIN_PREFIX = "pibble-playdate"
 
 ROUTES = [
     ("/events", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
@@ -120,6 +123,55 @@ class PlayDateStack(Stack):
             ],
         )
 
+        site_url = f"https://{distribution.distribution_domain_name}/"
+        user_pool = cognito.UserPool(
+            self,
+            "UserPool",
+            user_pool_name="playdate",
+            feature_plan=cognito.FeaturePlan.LITE,
+            self_sign_up_enabled=True,
+            sign_in_aliases=cognito.SignInAliases(email=True),
+            sign_in_case_sensitive=False,
+            auto_verify=cognito.AutoVerifiedAttrs(email=True),
+            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
+            password_policy=cognito.PasswordPolicy(
+                min_length=10,
+                require_lowercase=False,
+                require_uppercase=False,
+                require_digits=False,
+                require_symbols=False,
+            ),
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+        user_pool_domain = user_pool.add_domain(
+            "UserPoolDomain",
+            cognito_domain=cognito.CognitoDomainOptions(domain_prefix=COGNITO_DOMAIN_PREFIX),
+        )
+        user_pool_client = user_pool.add_client(
+            "WebClient",
+            user_pool_client_name="playdate-web",
+            generate_secret=False,
+            auth_flows=cognito.AuthFlow(user_srp=True),
+            o_auth=cognito.OAuthSettings(
+                flows=cognito.OAuthFlows(authorization_code_grant=True),
+                scopes=[
+                    cognito.OAuthScope.OPENID,
+                    cognito.OAuthScope.EMAIL,
+                    cognito.OAuthScope.PROFILE,
+                ],
+                callback_urls=[site_url, LOCAL_SITE_URL],
+                logout_urls=[site_url, LOCAL_SITE_URL],
+            ),
+            supported_identity_providers=[cognito.UserPoolClientIdentityProvider.COGNITO],
+            id_token_validity=Duration.hours(1),
+            access_token_validity=Duration.hours(1),
+            refresh_token_validity=Duration.days(90),
+            prevent_user_existence_errors=True,
+        )
+
         CfnOutput(self, "ApiUrl", value=api.api_endpoint)
         CfnOutput(self, "WebsiteUrl", value=f"https://{distribution.distribution_domain_name}")
         CfnOutput(self, "TableName", value=table.table_name)
+        CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
+        CfnOutput(self, "UserPoolClientId", value=user_pool_client.user_pool_client_id)
+        CfnOutput(self, "CognitoDomainUrl", value=user_pool_domain.base_url())

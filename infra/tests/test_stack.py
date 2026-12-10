@@ -128,3 +128,39 @@ def test_site_distribution(template: Template) -> None:
         "Custom::CDKBucketDeployment", {"DistributionId": Match.any_value()}
     )
     template.has_output("WebsiteUrl", {})
+
+
+def test_user_pool(template: Template) -> None:
+    template.has_resource(
+        "AWS::Cognito::UserPool",
+        {
+            "Properties": Match.object_like(
+                {
+                    "UserPoolTier": "LITE",
+                    "UsernameAttributes": ["email"],
+                    "AutoVerifiedAttributes": ["email"],
+                    "AdminCreateUserConfig": {"AllowAdminCreateUserOnly": False},
+                }
+            ),
+            "DeletionPolicy": "Delete",
+        },
+    )
+    template.has_resource_properties("AWS::Cognito::UserPoolDomain", {"Domain": "pibble-playdate"})
+
+
+def test_user_pool_client(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::Cognito::UserPoolClient",
+        {
+            "GenerateSecret": False,
+            "AllowedOAuthFlows": ["code"],
+            "AllowedOAuthFlowsUserPoolClient": True,
+            "AllowedOAuthScopes": ["openid", "email", "profile"],
+            "CallbackURLs": Match.array_with(["http://localhost:8000/"]),
+            "SupportedIdentityProviders": ["COGNITO"],
+            "RefreshTokenValidity": 129600,
+            "TokenValidityUnits": Match.object_like({"RefreshToken": "minutes"}),
+        },
+    )
+    for name in ("UserPoolId", "UserPoolClientId", "CognitoDomainUrl"):
+        template.has_output(name, {})
