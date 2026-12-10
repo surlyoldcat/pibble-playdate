@@ -13,7 +13,7 @@ VBAS Doggo Playgroup Thingy: a small, low-cost web app for signing up for and ma
 ### Tests
 `uv run pytest tests` runs unit tests and API integration tests (moto, no AWS access needed).
 
-To run the integration tests against a deployed stack, set `PLAYDATE_API_URL` (plus `TABLE_NAME` and AWS credentials). This resets the seeded test users (`admin`, `lead1`..`lead3`, `wrangler1`..`wrangler3`, `newbie`) in the real table, so only use it against a non-production table.
+To run the integration tests against a deployed stack, set `PLAYDATE_API_URL` (plus `TABLE_NAME` and AWS credentials). The existing `admin` user must already exist (`infra/seed_admin.py`) and is left unchanged. The other test users (`lead1`..`lead3`, `wrangler1`..`wrangler3`, `newbie`) are created in the real table and deleted afterward.
 
 See `SPEC.md` for requirements and project phases.
 

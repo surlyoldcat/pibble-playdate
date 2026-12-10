@@ -57,8 +57,10 @@ def create_table() -> Any:
     )
 
 
-def seed_users() -> None:
+def seed_users(skip: tuple[str, ...] = ()) -> None:
     for user_id, (name, level, is_admin) in USERS.items():
+        if user_id in skip:
+            continue
         repo.put_user(
             {
                 "userId": user_id,
@@ -119,8 +121,9 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApiCall]:
 
 
 def _remote_api() -> Iterator[ApiCall]:
-    # Remote runs reset the seeded users to their baseline levels and delete events they create.
-    seed_users()
+    # Remote runs keep the real admin user, reset the other test users, and delete everything they create.
+    assert repo.get_user("admin"), "Seed the admin user first (infra/seed_admin.py)"
+    seed_users(skip=("admin",))
     created = []
 
     def call(
@@ -134,3 +137,6 @@ def _remote_api() -> Iterator[ApiCall]:
     yield call
     for event_id in created:
         remote_call("DELETE", f"/events/{event_id}", "admin")
+    for user_id in USERS:
+        if user_id != "admin":
+            repo.table().delete_item(Key={"PK": f"USER#{user_id}", "SK": "PROFILE"})
