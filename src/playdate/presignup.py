@@ -16,5 +16,5 @@ def lambda_handler(event: Item, context: Any) -> Item:
     email = normalize_email(event["request"]["userAttributes"].get("email", ""))
     invite = repo.get_invite(email) if email else None
     if invite is None or invite.get("usedAt"):
-        raise NotInvitedError("This email address has not been invited.")
+        raise NotInvitedError("This email address has not been invited")
     return event
