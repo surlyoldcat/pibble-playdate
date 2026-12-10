@@ -1,8 +1,9 @@
+import sys
 import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
 
-from stack import ROUTES, PlayDateStack
+from stack import ROUTES, SRC_DIR, PlayDateStack
 
 
 @pytest.fixture(scope="module")
@@ -48,7 +49,7 @@ def test_lambda(template: Template) -> None:
 
 def test_routes(template: Template) -> None:
     expected = {f"{m.value} {path}" for path, methods in ROUTES for m in methods}
-    assert len(expected) == 13
+    assert len(expected) == 14
     routes = template.find_resources("AWS::ApiGatewayV2::Route")
     actual = {r["Properties"]["RouteKey"] for r in routes.values()}
     assert actual == expected
@@ -64,9 +65,9 @@ def test_cors(template: Template) -> None:
         "AWS::ApiGatewayV2::Api",
         {
             "CorsConfiguration": {
-                "AllowOrigins": ["*"],
+                "AllowOrigins": [Match.any_value(), "http://localhost:8000"],
                 "AllowMethods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "AllowHeaders": ["Content-Type", "X-User-Id"],
+                "AllowHeaders": ["Content-Type", "Authorization"],
                 "MaxAge": 3600,
             }
         },
@@ -173,3 +174,24 @@ def test_pre_sign_up_trigger(template: Template) -> None:
     template.has_resource_properties(
         "AWS::Cognito::UserPool", {"LambdaConfig": {"PreSignUp": Match.any_value()}}
     )
+
+
+def test_jwt_authorizer_on_all_routes(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Authorizer",
+        {
+            "AuthorizerType": "JWT",
+            "IdentitySource": ["$request.header.Authorization"],
+            "JwtConfiguration": {"Audience": [Match.any_value()], "Issuer": Match.any_value()},
+        },
+    )
+    routes = template.find_resources("AWS::ApiGatewayV2::Route")
+    assert routes and all(r["Properties"].get("AuthorizationType") == "JWT" for r in routes.values())
+
+
+def test_routes_match_lambda_router() -> None:
+    sys.path.insert(0, str(SRC_DIR))
+    from playdate.router import ROUTES as LAMBDA_ROUTES
+
+    cdk_routes = {(m.value, path) for path, methods in ROUTES for m in methods}
+    assert cdk_routes == {(m, path) for m, path, _ in LAMBDA_ROUTES}

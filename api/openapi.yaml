@@ -5,8 +5,10 @@ info:
   description: |
     REST API for PlayDate events. All times are UTC ISO 8601; the UI converts to US Pacific.
 
-    Phase 2 auth is a placeholder: callers send an `X-User-Id` header.
-    Phase 4 replaces this with Cognito. Requests without the header are rejected (401).
+    Callers send a Cognito ID token: `Authorization: Bearer <token>`. (Access tokens also pass,
+    but have no email claim, so a profile created from one has no email.) API Gateway's JWT
+    authorizer rejects missing or invalid tokens (401). The caller's `userId` is the token's `sub`.
+    A profile (level `none`) is created on a user's first call, and their invite is marked used.
     The user's `level` and `isAdmin` flag are read from the user record, not from the request.
 
     Levels: `none`, `wrangler`, `lead` (a lead is also a wrangler). `isAdmin` is independent of level.
@@ -20,7 +22,7 @@ servers:
   - url: /
 
 security:
-  - placeholderUser: []
+  - cognitoJwt: []
 
 paths:
   /events:
@@ -148,6 +150,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      summary: Set the calling user's display name (also updated in their upcoming events)
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              additionalProperties: false
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 50, description: Trimmed }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /users/{userId}/level:
     parameters:
@@ -235,11 +258,11 @@ paths:
 
 components:
   securitySchemes:
-    placeholderUser:
-      type: apiKey
-      in: header
-      name: X-User-Id
-      description: Placeholder identity (Phase 2 only).
+    cognitoJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Cognito ID token from the playdate-web app client.
 
   parameters:
     eventId:
@@ -260,7 +283,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     Unauthorized:
-      description: Missing or invalid identity headers
+      description: Missing or invalid token
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

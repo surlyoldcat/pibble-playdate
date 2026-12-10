@@ -2,7 +2,7 @@ import json
 from typing import Any
 
 from playdate.router import lambda_handler
-from tests.conftest import Store
+from tests.conftest import Store, claims_context
 
 
 def call(
@@ -11,7 +11,7 @@ def call(
     event = {
         "httpMethod": method,
         "path": path,
-        "headers": {"X-User-Id": user} if user else None,
+        "requestContext": claims_context(user),
         "body": json.dumps(body) if body is not None else None,
     }
     resp = lambda_handler(event, None)
@@ -26,18 +26,21 @@ def test_unknown_route_404(db: Store) -> None:
     assert call("PATCH", "/events", "admin")[0] == 404
 
 
-def test_missing_header_401(db: Store) -> None:
+def test_missing_claims_401(db: Store) -> None:
     status, body = call("GET", "/events")
     assert status == 401
     assert "message" in body
 
 
-def test_unknown_user_401(db: Store) -> None:
-    assert call("GET", "/events", "nobody")[0] == 401
+def test_new_user_gets_profile_at_level_none(db: Store) -> None:
+    assert call("GET", "/events", "newcomer")[0] == 200
+    status, me = call("GET", "/users/me", "newcomer")
+    assert status == 200 and me["level"] == "none" and me["isAdmin"] is False
+    assert call("PUT", "/events/e2/participants/me", "newcomer")[0] == 403
 
 
 def test_invalid_json_400(db: Store) -> None:
-    event = {"httpMethod": "POST", "path": "/events", "headers": {"x-user-id": "admin"}, "body": "{"}
+    event = {"httpMethod": "POST", "path": "/events", "requestContext": claims_context("admin"), "body": "{"}
     assert lambda_handler(event, None)["statusCode"] == 400
 
 
@@ -166,3 +169,12 @@ def test_users_permissions_and_validation(db: Store) -> None:
     assert call("PUT", "/users/newbie/level", "admin", {"level": "boss"})[0] == 400
     assert call("PUT", "/users/newbie/level", "admin", {})[0] == 400
     assert call("PUT", "/users/zzz/level", "admin", {"level": "lead"})[0] == 404
+
+
+def test_update_me_display_name(db: Store) -> None:
+    status, me = call("PUT", "/users/me", "lead", {"displayName": "  Lena  "})
+    assert status == 200 and me["displayName"] == "Lena"
+    assert db["users"]["lead"]["displayName"] == "Lena"
+    assert db["events"]["e1"]["participants"][0]["displayName"] == "Lena"
+    for body in ({}, {"displayName": ""}, {"displayName": "x" * 51}, {"displayName": 3}, {"displayName": "a", "x": 1}):
+        assert call("PUT", "/users/me", "lead", body)[0] == 400
