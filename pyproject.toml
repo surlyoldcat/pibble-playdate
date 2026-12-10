@@ -13,6 +13,7 @@ build-backend = "uv_build"
 dev = [
     "boto3>=1.44.22",
     "moto>=5.2.7",
+    "playwright>=1.65.3",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]

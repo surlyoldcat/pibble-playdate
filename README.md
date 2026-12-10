@@ -15,6 +15,8 @@ VBAS Doggo Playgroup Thingy: a small, low-cost web app for signing up for and ma
 
 To run the integration tests against a deployed stack, set `PLAYDATE_API_URL` (plus `TABLE_NAME` and AWS credentials). The existing `admin` user must already exist (`infra/seed_admin.py`) and is left unchanged. The other test users (`lead1`..`lead3`, `wrangler1`..`wrangler3`, `newbie`) are created in the real table and deleted afterward.
 
+UI tests (Playwright, headless Chromium) run against a deployed site: `PLAYDATE_SITE_URL=<WebsiteUrl output> uv run pytest tests/ui`. They are skipped when the variable is unset. One-time browser install: `uv run playwright install chromium`. They use the seeded test users (`infra/seed_test_users.py`) and clean up the events they create.
+
 See `SPEC.md` for requirements and project phases.
 
 
