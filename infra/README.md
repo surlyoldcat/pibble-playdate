@@ -2,7 +2,7 @@
 
 Python CDK app: DynamoDB table `playdate` (+ `GSI1`), one router Lambda (`playdate.router.lambda_handler`, code from `../src`), and an HTTP API with explicit routes for every operation in `api/openapi.yaml`, all proxied to the Lambda.
 
-The stack also hosts `web/` on a public S3 website bucket (HTTP, no CloudFront; placeholder auth, no real data). `cdk deploy` uploads the site and writes `config.js` with the deployed API URL; the URL is the `WebsiteUrl` output. The repo's own `web/config.js` is only used for local runs.
+The stack also hosts `web/` from a private S3 bucket behind CloudFront (HTTPS, default `*.cloudfront.net` certificate, Origin Access Control). `cdk deploy` uploads the site, writes `config.js` with the deployed API URL, and invalidates the CloudFront cache; the URL is the `WebsiteUrl` output. The repo's own `web/config.js` is only used for local runs.
 
 Run from `infra/`:
 
