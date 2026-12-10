@@ -4,6 +4,8 @@ from typing import Any
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_integrations as integrations
+from aws_cdk import aws_cloudfront as cloudfront
+from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_lambda as _lambda
 from aws_cdk import aws_s3 as s3
@@ -90,22 +92,34 @@ class PlayDateStack(Stack):
         site_bucket = s3.Bucket(
             self,
             "SiteBucket",
-            website_index_document="index.html",
-            public_read_access=True,
-            block_public_access=s3.BlockPublicAccess.BLOCK_ACLS_ONLY,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            enforce_ssl=True,
             removal_policy=RemovalPolicy.DESTROY,
             auto_delete_objects=True,
+        )
+        distribution = cloudfront.Distribution(
+            self,
+            "SiteDistribution",
+            default_root_object="index.html",
+            default_behavior=cloudfront.BehaviorOptions(
+                origin=origins.S3BucketOrigin.with_origin_access_control(site_bucket),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            ),
+            price_class=cloudfront.PriceClass.PRICE_CLASS_100,
         )
         s3deploy.BucketDeployment(
             self,
             "SiteDeployment",
             destination_bucket=site_bucket,
+            distribution=distribution,
             sources=[
                 s3deploy.Source.asset(str(WEB_DIR), exclude=["config.js"]),
-                s3deploy.Source.data("config.js", f'export const API_URL = "{api.api_endpoint}";\n'),
+                s3deploy.Source.data(
+                    "config.js", f'export const API_URL = "{api.api_endpoint}";\n'
+                ),
             ],
         )
 
         CfnOutput(self, "ApiUrl", value=api.api_endpoint)
-        CfnOutput(self, "WebsiteUrl", value=site_bucket.bucket_website_url)
+        CfnOutput(self, "WebsiteUrl", value=f"https://{distribution.distribution_domain_name}")
         CfnOutput(self, "TableName", value=table.table_name)

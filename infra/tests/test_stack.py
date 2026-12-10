@@ -73,11 +73,19 @@ def test_cors(template: Template) -> None:
     )
 
 
-def test_website_bucket(template: Template) -> None:
+def test_site_bucket_is_private(template: Template) -> None:
     template.has_resource(
         "AWS::S3::Bucket",
         {
-            "Properties": {"WebsiteConfiguration": {"IndexDocument": "index.html"}},
+            "Properties": {
+                "PublicAccessBlockConfiguration": {
+                    "BlockPublicAcls": True,
+                    "BlockPublicPolicy": True,
+                    "IgnorePublicAcls": True,
+                    "RestrictPublicBuckets": True,
+                },
+                "WebsiteConfiguration": Match.absent(),
+            },
             "DeletionPolicy": "Delete",
         },
     )
@@ -86,10 +94,37 @@ def test_website_bucket(template: Template) -> None:
         {
             "PolicyDocument": {
                 "Statement": Match.array_with(
-                    [Match.object_like({"Action": "s3:GetObject", "Effect": "Allow", "Principal": {"AWS": "*"}})]
+                    [
+                        Match.object_like(
+                            {
+                                "Action": "s3:GetObject",
+                                "Effect": "Allow",
+                                "Principal": {"Service": "cloudfront.amazonaws.com"},
+                            }
+                        )
+                    ]
                 )
             }
         },
     )
-    template.resource_count_is("Custom::CDKBucketDeployment", 1)
+
+
+def test_site_distribution(template: Template) -> None:
+    template.resource_count_is("AWS::CloudFront::OriginAccessControl", 1)
+    template.has_resource_properties(
+        "AWS::CloudFront::Distribution",
+        {
+            "DistributionConfig": Match.object_like(
+                {
+                    "DefaultRootObject": "index.html",
+                    "DefaultCacheBehavior": Match.object_like(
+                        {"ViewerProtocolPolicy": "redirect-to-https"}
+                    ),
+                }
+            )
+        },
+    )
+    template.has_resource_properties(
+        "Custom::CDKBucketDeployment", {"DistributionId": Match.any_value()}
+    )
     template.has_output("WebsiteUrl", {})
