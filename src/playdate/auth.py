@@ -25,7 +25,7 @@ def create_profile(user_id: str, email: str) -> Item:
     email = email.strip().lower()
     user = {
         "userId": user_id,
-        "displayName": email.split("@")[0] or "New user",
+        "displayName": "",
         "email": email,
         "addedAt": repo.now_iso(),
         "level": "none",

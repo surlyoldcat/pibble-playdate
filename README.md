@@ -24,18 +24,18 @@ See `SPEC.md` for requirements and project phases.
 
 ## Authentication and authorization
 
-The app is invitation-only. Phase 4 (epic PD-23) is in progress. The Cognito user pool, hosted login, invite check, and API token check are in place (PD-33 to PD-35). The web UI does not log in yet (PD-36), so it cannot call the deployed API until then.
+The app is invitation-only. Phase 4 (epic PD-23) is in progress. The Cognito user pool, hosted login, invite check, API token check, and web login are in place (PD-33 to PD-36).
 
 **Sign-up flow**
 1. An admin adds an invite for the person's email in the app (PD-34, PD-37) and sends them the site URL by text or email. The app does not send email.
-2. The person opens the site and is redirected to Cognito's hosted login page. They choose "Sign up", enter their email and a password, and confirm with the code Cognito emails them.
+2. The person opens the site and clicks "Create account", which goes to Cognito's hosted sign-up page. They enter their email and a password, and confirm with the code Cognito emails them.
 3. A pre sign-up Lambda trigger rejects any email that has no unused invite (PD-34).
 4. On their first API call, a profile is created with level `none`, and they are asked for a display name (PD-35, PD-36).
 5. Admins see them as pending and assign a level (`wrangler` or `lead`). Until then they can view events but not join them.
 
 **Login and API calls**
 - The site uses the OAuth authorization code flow with PKCE against Cognito's hosted login, written in plain JS with no SDK (PD-36). Tokens are stored in the browser. ID and access tokens last 1 hour; the refresh token lasts 90 days, so users rarely log in again.
-- Requests send `Authorization: Bearer <token>`. An API Gateway JWT authorizer validates it, and the Lambda uses the Cognito `sub` as the `userId` (PD-35).
+- Requests send the ID token as `Authorization: Bearer <token>`. `web/auth.js` refreshes it before it expires. An API Gateway JWT authorizer validates it, and the Lambda uses the Cognito `sub` as the `userId` (PD-35).
 - Authorization (admin, level checks) stays in the Lambda, based on the user's DynamoDB profile, not Cognito groups.
 
 **Cognito setup** (`infra/stack.py`): Lite tier (free at this scale), email as the username, Cognito's default email for verification codes (no SES), hosted login domain `pibble-playdate`, and a public web app client with callbacks to the CloudFront URL and `http://localhost:8000/`. Stack outputs: `UserPoolId`, `UserPoolClientId`, `CognitoDomainUrl`.

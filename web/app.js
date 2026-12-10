@@ -1,8 +1,9 @@
-import { api, setCaller } from "./api.js";
+import { api } from "./api.js";
+import { handleRedirect, isSignedIn, login, logout } from "./auth.js";
 
 const MIN_PARTICIPANTS = 3;
 const view = document.getElementById("view");
-const select = document.getElementById("user-select");
+const who = document.getElementById("who");
 const errorBox = document.getElementById("error");
 
 let users = {};
@@ -11,6 +12,7 @@ let me = null;
 const byId = (list) => Object.fromEntries(list.map((u) => [u.userId, u]));
 
 function showError(err) {
+  if (err.status === 401) { signedOutView(); return; }
   errorBox.textContent = err.status === 403 ? `Not allowed: ${err.message}` : err.message || String(err);
   errorBox.hidden = false;
 }
@@ -55,6 +57,7 @@ async function listView() {
   const events = await api.listEvents();
   view.innerHTML = `
     <h1>Upcoming Play Dates</h1>
+    ${me.level === "none" && !me.isAdmin ? `<p class="note">Welcome! An admin needs to approve your account before you can sign up for events.</p>` : ""}
     ${me.isAdmin ? `<p><a class="btn" href="#/new">+ New event</a> <a class="btn secondary" href="#/users">Manage levels</a></p>` : ""}
     ${events.map((e) => `
       <a class="card" href="#/event/${e.id}">
@@ -106,7 +109,7 @@ async function usersView() {
     <h1>Manage levels</h1>
     <ul class="people">
       ${Object.values(users).map((u) => `
-        <li><span>${esc(u.displayName)}</span>
+        <li><span>${esc(u.displayName || u.email)}</span>
         <select data-user="${u.userId}">
           ${["none", "wrangler", "lead"].map((l) => `<option${u.level === l ? " selected" : ""}>${l}</option>`).join("")}
         </select></li>`).join("")}
@@ -117,8 +120,6 @@ async function usersView() {
       await api.setUserLevel(sel.dataset.user, sel.value);
       users = byId(await api.listUsers());
       me = await api.getMe();
-      select.innerHTML = userOptions();
-      select.value = me.userId;
     })));
 }
 
@@ -154,24 +155,47 @@ const route = guard(async () => {
   return listView();
 });
 
-const userOptions = () => Object.values(users).map((u) =>
-  `<option value="${u.userId}">${esc(u.displayName)}${u.isAdmin ? " (admin)" : ""}${u.level !== "none" ? ` (${u.level})` : ""}</option>`).join("");
+function signedOutView() {
+  who.hidden = true;
+  view.innerHTML = `
+    <h1>Welcome</h1>
+    <p>Sign in to see and sign up for play dates. New here? You need an invitation from an admin to create an account.</p>
+    <div class="actions">
+      <button id="sign-in">Sign in</button>
+      <button id="sign-up" class="secondary">Create account</button>
+    </div>`;
+  view.querySelector("#sign-in").addEventListener("click", guard(() => login("login")));
+  view.querySelector("#sign-up").addEventListener("click", guard(() => login("signup")));
+}
 
-// Testing aid until Phase 4 auth: load users as admin, then act as whichever user is selected.
-const init = guard(async () => {
-  setCaller("admin");
-  users = byId(await api.listUsers());
-  select.innerHTML = userOptions();
-  const first = Object.values(users).find((u) => !u.isAdmin && u.level !== "none") ?? users.admin;
-  select.value = first.userId;
-  setCaller(first.userId);
-  me = await api.getMe();
-  select.addEventListener("change", guard(async () => {
-    setCaller(select.value);
-    me = await api.getMe();
-    route();
+function displayNameView() {
+  view.innerHTML = `
+    <h1>Choose a display name</h1>
+    <p>This is how you'll appear to other people on event sign-up lists.</p>
+    <form>
+      <label>Display name <input name="displayName" required maxlength="50" value="${esc(me.displayName)}"></label>
+      <button type="submit">Save</button>
+    </form>`;
+  view.querySelector("form").addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    me = await api.updateMe(new FormData(ev.target).get("displayName"));
+    start();
   }));
-  window.addEventListener("hashchange", route);
+}
+
+function start() {
+  if (!me.displayName) return displayNameView();
+  document.getElementById("who-name").textContent = me.displayName;
+  who.hidden = false;
   route();
+}
+
+const init = guard(async () => {
+  document.getElementById("logout").addEventListener("click", logout);
+  window.addEventListener("hashchange", () => { if (me?.displayName) route(); });
+  await handleRedirect().catch((err) => showError(err));
+  if (!isSignedIn()) return signedOutView();
+  me = await api.getMe();
+  start();
 });
 init();
