@@ -125,6 +125,7 @@ async function usersView() {
 async function formView(id) {
   if (!me.isAdmin) { view.innerHTML = "<p>Only admins can create or edit events.</p>"; return; }
   const e = id ? await api.getEvent(id) : { title: "", location: "", notes: "", startsAt: new Date(Date.now() + 7 * 86400000).toISOString() };
+  if (!e) { view.innerHTML = "<p>Event not found.</p>"; return; }
   view.innerHTML = `
     <p><a href="#/">&larr; All events</a></p>
     <h1>${id ? "Edit" : "New"} event</h1>
