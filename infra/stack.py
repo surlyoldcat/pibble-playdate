@@ -186,7 +186,10 @@ class PlayDateStack(Stack):
             sources=[
                 s3deploy.Source.asset(str(WEB_DIR), exclude=["config.js"]),
                 s3deploy.Source.data(
-                    "config.js", f'export const API_URL = "{api.api_endpoint}";\n'
+                    "config.js",
+                    f'export const API_URL = "{api.api_endpoint}";\n'
+                    f'export const COGNITO_DOMAIN = "{user_pool_domain.base_url()}";\n'
+                    f'export const CLIENT_ID = "{user_pool_client.user_pool_client_id}";\n',
                 ),
             ],
         )

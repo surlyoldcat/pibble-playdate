@@ -1,7 +1,5 @@
 import { API_URL } from "./config.js";
-
-let callerId = null;
-export const setCaller = (userId) => { callerId = userId; };
+import { clearTokens, getIdToken } from "./auth.js";
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -11,8 +9,9 @@ export class ApiError extends Error {
 }
 
 async function request(method, path, body) {
-  const headers = {};
-  if (callerId) headers["X-User-Id"] = callerId;
+  const token = await getIdToken();
+  if (!token) throw new ApiError(401, "Please sign in.");
+  const headers = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res;
   try {
@@ -23,6 +22,7 @@ async function request(method, path, body) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
+  if (res.status === 401) clearTokens();
   if (!res.ok) throw new ApiError(res.status, data?.message ?? res.statusText);
   return data;
 }
@@ -35,6 +35,7 @@ const orNull = (promise) => promise.catch((err) => {
 export const api = {
   listUsers: () => request("GET", "/users"),
   getMe: () => request("GET", "/users/me"),
+  updateMe: (displayName) => request("PUT", "/users/me", { displayName }),
   setUserLevel: (userId, level) => request("PUT", `/users/${encodeURIComponent(userId)}/level`, { level }),
   listEvents: () => request("GET", "/events"),
   getEvent: (id) => orNull(request("GET", `/events/${encodeURIComponent(id)}`)),

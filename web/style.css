@@ -11,7 +11,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: sans-s
 header { background: var(--bg2); color: #fff; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; }
 .brand { color: #fff; font-size: 1.4rem; font-weight: bold; text-decoration: none; }
 .who { font-size: .85rem; }
-.who select { margin-left: .25rem; padding: .25rem; }
+.who button { margin-left: .5rem; padding: .25rem .6rem; font-size: .85rem; }
 main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
 h1 { font-size: 1.4rem; margin-top: 0; }
 a { color: var(--accent); }

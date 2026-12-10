@@ -8,7 +8,8 @@ info:
     Callers send a Cognito ID token: `Authorization: Bearer <token>`. (Access tokens also pass,
     but have no email claim, so a profile created from one has no email.) API Gateway's JWT
     authorizer rejects missing or invalid tokens (401). The caller's `userId` is the token's `sub`.
-    A profile (level `none`) is created on a user's first call, and their invite is marked used.
+    A profile (level `none`, empty `displayName`) is created on a user's first call, and their invite
+    is marked used. The UI asks for a display name when it is empty.
     The user's `level` and `isAdmin` flag are read from the user record, not from the request.
 
     Levels: `none`, `wrangler`, `lead` (a lead is also a wrangler). `isAdmin` is independent of level.
