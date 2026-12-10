@@ -13,9 +13,11 @@ uv sync
 uv run pytest                 # template tests
 cdk synth                     # no AWS access needed
 cdk deploy                    # needs AWS credentials; first time: cdk bootstrap
-uv run python seed_admin.py --display-name "Name" --email me@example.com   # after deploy
+uv run python seed_admin.py --email me@example.com --display-name "Name" --level lead   # after deploy
 ```
 
-`seed_test_users.py` (same `--table`/`TABLE_NAME` handling) adds a few non-admin test users for trying out the UI; existing users are never overwritten. Ids: `alex`, `priya` (leads), `sam`, `jordan` (wranglers), `casey` (level none).
+`seed_admin.py` makes someone an admin. If they have no Cognito user yet, it creates one, and Cognito emails them a temporary password and the site link. They choose a new password on first sign-in. It then sets `isAdmin` on their profile, creating the profile if needed. Run it again for an existing user to promote them.
 
-`seed_admin.py` takes the table from `--table` or `TABLE_NAME` (default `playdate`) and uses the standard boto3 credential chain.
+`seed_test_users.py` adds demo users for trying out the UI: `pd-demo-{alex,priya}@example.com` (leads), `pd-demo-{sam,jordan}@example.com` (wranglers), and `pd-demo-casey@example.com` (level none). All share the password from `PLAYDATE_DEMO_PASSWORD` (e.g. in `.env`) or `--password`. No email is sent, and existing users are skipped.
+
+Both scripts read the user pool ID from the `PlayDateStack` outputs (or `--user-pool-id` / `USER_POOL_ID`) and the table from `--table` / `TABLE_NAME` (default `playdate`), and use the standard boto3 credential chain.

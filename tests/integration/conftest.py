@@ -1,7 +1,5 @@
 import json
 import os
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -12,6 +10,7 @@ from moto import mock_aws
 
 from playdate import repo
 from playdate.router import lambda_handler
+from tests.cognito_users import CognitoUsers
 from tests.conftest import claims_context
 
 API_URL = os.environ.get("PLAYDATE_API_URL")
@@ -87,23 +86,6 @@ def local_call(
     return resp["statusCode"], json.loads(resp["body"]) if resp["body"] else None
 
 
-def remote_call(
-    method: str, path: str, user: str | None = None, body: Any = None
-) -> tuple[int, Any]:
-    req = urllib.request.Request(
-        API_URL.rstrip("/") + path,
-        method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={"Content-Type": "application/json", **({"X-User-Id": user} if user else {})},
-    )
-    try:
-        with urllib.request.urlopen(req) as resp:
-            status, raw = resp.status, resp.read()
-    except urllib.error.HTTPError as e:
-        status, raw = e.code, e.read()
-    return status, json.loads(raw) if raw else None
-
-
 @pytest.fixture
 def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApiCall]:
     if API_URL:
@@ -122,22 +104,23 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApiCall]:
 
 
 def _remote_api() -> Iterator[ApiCall]:
-    # Remote runs keep the real admin user, reset the other test users, and delete everything they create.
-    assert repo.get_user("admin"), "Seed the admin user first (infra/seed_admin.py)"
-    seed_users(skip=("admin",))
+    # Remote runs create throwaway Cognito users and profiles, and delete them and any events they create.
+    users = CognitoUsers("pd-itest")
     created = []
+    try:
+        for user_id, (name, level, is_admin) in USERS.items():
+            users.create(user_id, name, level, is_admin)
 
-    def call(
-        method: str, path: str, user: str | None = None, body: Any = None
-    ) -> tuple[int, Any]:
-        status, resp = remote_call(method, path, user, body)
-        if method == "POST" and path == "/events" and status == 201:
-            created.append(resp["id"])
-        return status, resp
+        def call(
+            method: str, path: str, user: str | None = None, body: Any = None
+        ) -> tuple[int, Any]:
+            status, resp = users.call(API_URL, method, path, user, body)
+            if method == "POST" and path == "/events" and status == 201:
+                created.append(resp["id"])
+            return status, resp
 
-    yield call
-    for event_id in created:
-        remote_call("DELETE", f"/events/{event_id}", "admin")
-    for user_id in USERS:
-        if user_id != "admin":
-            repo.table().delete_item(Key={"PK": f"USER#{user_id}", "SK": "PROFILE"})
+        yield call
+        for event_id in created:
+            call("DELETE", f"/events/{event_id}", "admin")
+    finally:
+        users.delete_all()

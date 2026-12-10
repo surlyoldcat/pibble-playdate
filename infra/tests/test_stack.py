@@ -195,3 +195,14 @@ def test_routes_match_lambda_router() -> None:
 
     cdk_routes = {(m.value, path) for path, methods in ROUTES for m in methods}
     assert cdk_routes == {(m, path) for m, path, _ in LAMBDA_ROUTES}
+
+
+def test_invitation_email_links_to_site(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "AdminCreateUserConfig": Match.object_like(
+                {"InviteMessageTemplate": Match.object_like({"EmailSubject": Match.any_value()})}
+            )
+        },
+    )

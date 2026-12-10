@@ -6,11 +6,16 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from tests.cognito_users import CognitoUsers
 from tests.ui.conftest import SITE_URL, ApiCall, act_as
 
 pytestmark = pytest.mark.skipif(not SITE_URL, reason="set PLAYDATE_SITE_URL to run UI tests")
 
 MakeEvent = Callable[..., dict[str, Any]]
+
+
+def level_url(users: CognitoUsers) -> Callable[[Any], bool]:
+    return lambda r: r.url.endswith(f"/users/{users.users['sam'].sub}/level")
 
 
 def open_event(page: Page, event: dict[str, Any]) -> None:
@@ -31,9 +36,9 @@ def test_event_not_found(page: Page) -> None:
     expect(page.locator("#view")).to_contain_text("Event not found")
 
 
-def test_join_and_leave(page: Page, make_event: MakeEvent) -> None:
+def test_join_and_leave(users: CognitoUsers, page: Page, make_event: MakeEvent) -> None:
     event = make_event()
-    act_as(page, "sam")
+    act_as(page, users, "sam")
     open_event(page, event)
     page.click("#signup")
     expect(page.locator("#leave")).to_be_visible()
@@ -50,19 +55,21 @@ def test_join_and_leave(page: Page, make_event: MakeEvent) -> None:
     expect(page.locator("ul.people li")).to_have_count(0)
 
 
-def test_level_none_cannot_join(page: Page, make_event: MakeEvent) -> None:
+def test_level_none_cannot_join(users: CognitoUsers, page: Page, make_event: MakeEvent) -> None:
     event = make_event()
-    act_as(page, "casey")
+    act_as(page, users, "casey")
     open_event(page, event)
     expect(page.locator("#view")).to_contain_text("haven't been approved")
     expect(page.locator("#signup")).to_have_count(0)
 
 
-def test_status_badge_transitions(page: Page, api: ApiCall, make_event: MakeEvent) -> None:
+def test_status_badge_transitions(
+    users: CognitoUsers, page: Page, api: ApiCall, make_event: MakeEvent
+) -> None:
     event = make_event()
     for user in ("sam", "jordan"):
         assert api("PUT", f"/events/{event['id']}/participants/me", user)[0] == 200
-    act_as(page, "alex")
+    act_as(page, users, "alex")
     open_event(page, event)
     expect(page.locator("#view .badge.warn")).to_contain_text("needs 1 more, needs a lead")
     page.click("#signup")
@@ -71,8 +78,8 @@ def test_status_badge_transitions(page: Page, api: ApiCall, make_event: MakeEven
     expect(page.locator("#view .badge.warn")).to_contain_text("needs 1 more, needs a lead")
 
 
-def test_non_admin_has_no_admin_ui(page: Page) -> None:
-    act_as(page, "sam")
+def test_non_admin_has_no_admin_ui(users: CognitoUsers, page: Page) -> None:
+    act_as(page, users, "sam")
     page.goto(f"{SITE_URL}/#/")
     expect(page.locator("#view h1")).to_have_text("Upcoming Play Dates")
     expect(page.locator("text=New event")).to_have_count(0)
@@ -82,9 +89,9 @@ def test_non_admin_has_no_admin_ui(page: Page) -> None:
     expect(page.locator("#view")).to_contain_text("Only admins")
 
 
-def test_admin_create_edit_delete(page: Page, api: ApiCall) -> None:
+def test_admin_create_edit_delete(users: CognitoUsers, page: Page, api: ApiCall) -> None:
     title = f"UI crud {uuid.uuid4().hex[:8]}"
-    act_as(page, "admin")
+    act_as(page, users, "admin")
     try:
         page.goto(f"{SITE_URL}/#/new")
         page.fill("input[name=title]", title)
@@ -112,16 +119,16 @@ def test_admin_create_edit_delete(page: Page, api: ApiCall) -> None:
 
 
 def test_level_change_removes_user_from_upcoming(
-    page: Page, api: ApiCall, make_event: MakeEvent
+    users: CognitoUsers, page: Page, api: ApiCall, make_event: MakeEvent
 ) -> None:
     event = make_event()
     api("PUT", f"/events/{event['id']}/participants/me", "sam")
-    act_as(page, "admin")
+    act_as(page, users, "admin")
     try:
         page.goto(f"{SITE_URL}/#/users")
-        select = page.locator("select[data-user=sam]")
+        select = page.locator(f'select[data-user="{users.users["sam"].sub}"]')
         expect(select).to_have_value("wrangler")
-        with page.expect_response(lambda r: r.url.endswith("/users/sam/level")):
+        with page.expect_response(level_url(users)):
             select.select_option("none")
         _, after = api("GET", f"/events/{event['id']}")
         assert after["participants"] == []
@@ -130,24 +137,28 @@ def test_level_change_removes_user_from_upcoming(
         api("PUT", "/users/sam/level", "admin", {"level": "wrangler"})
 
 
-def test_level_change_updates_embedded_level(page: Page, api: ApiCall, make_event: MakeEvent) -> None:
+def test_level_change_updates_embedded_level(
+    users: CognitoUsers, page: Page, api: ApiCall, make_event: MakeEvent
+) -> None:
     event = make_event()
     api("PUT", f"/events/{event['id']}/participants/me", "sam")
     api("PUT", f"/events/{event['id']}/participants/me", "jordan")
-    act_as(page, "admin")
+    act_as(page, users, "admin")
     try:
         page.goto(f"{SITE_URL}/#/users")
-        with page.expect_response(lambda r: r.url.endswith("/users/sam/level")):
-            page.locator("select[data-user=sam]").select_option("lead")
+        with page.expect_response(level_url(users)):
+            page.locator(f'select[data-user="{users.users["sam"].sub}"]').select_option("lead")
         open_event(page, event)
         expect(page.locator("ul.people li", has_text="Sam Chen").locator(".badge.lead")).to_be_visible()
     finally:
         api("PUT", "/users/sam/level", "admin", {"level": "wrangler"})
 
 
-def test_forbidden_response_shows_error_banner(page: Page, make_event: MakeEvent) -> None:
+def test_forbidden_response_shows_error_banner(
+    users: CognitoUsers, page: Page, make_event: MakeEvent
+) -> None:
     event = make_event()
-    act_as(page, "sam")
+    act_as(page, users, "sam")
     open_event(page, event)
 
     def forbid(route: Route) -> None:
@@ -164,10 +175,30 @@ def test_forbidden_response_shows_error_banner(page: Page, make_event: MakeEvent
     expect(page.locator("#error")).to_contain_text("Not allowed: Level must be wrangler or lead")
 
 
-def test_network_failure_shows_error_banner(page: Page, make_event: MakeEvent) -> None:
+def test_network_failure_shows_error_banner(users: CognitoUsers, page: Page, make_event: MakeEvent) -> None:
     event = make_event()
-    act_as(page, "sam")
+    act_as(page, users, "sam")
     open_event(page, event)
     page.route("**/participants/me", lambda route: route.abort())
     page.click("#signup")
     expect(page.locator("#error")).to_contain_text("Network error")
+
+
+def test_hosted_login_and_logout(signed_out_page: Page, users: CognitoUsers) -> None:
+    page, user = signed_out_page, users.users["sam"]
+    expect(page.locator("#view h1")).to_have_text("Welcome")
+    page.click("#sign-in")
+    page.wait_for_url("**amazoncognito.com/login**")
+    page.locator('input[name="username"]:visible').fill(user.email)
+    page.locator('input[name="password"]:visible').fill(user.password)
+    page.locator('input[name="signInSubmitButton"]:visible').click()
+    expect(page.locator("#who-name")).to_have_text("Sam Chen")
+    expect(page.locator("#view h1")).to_have_text("Upcoming Play Dates")
+    assert "code=" not in page.url
+    page.click("#logout")
+    expect(page.locator("#view h1")).to_have_text("Welcome")
+
+
+def test_level_none_sees_pending_banner(page: Page, users: CognitoUsers) -> None:
+    act_as(page, users, "casey")
+    expect(page.locator("#view")).to_contain_text("An admin needs to approve your account")

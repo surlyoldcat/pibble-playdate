@@ -121,6 +121,14 @@ class PlayDateStack(Stack):
                 require_digits=False,
                 require_symbols=False,
             ),
+            user_invitation=cognito.UserInvitationConfig(
+                email_subject="Your VBAS Doggo Playgroup Thingy account",
+                email_body=(
+                    f"You have been added to VBAS Doggo Playgroup Thingy. Sign in at {site_url} "
+                    "with username {username} and temporary password {####}. "
+                    "You will be asked to choose a new password."
+                ),
+            ),
             lambda_triggers=cognito.UserPoolTriggers(pre_sign_up=pre_sign_up_fn),
             removal_policy=RemovalPolicy.DESTROY,
         )

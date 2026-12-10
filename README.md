@@ -13,11 +13,11 @@ VBAS Doggo Playgroup Thingy: a small, low-cost web app for signing up for and ma
 ### Tests
 `uv run pytest tests` runs unit tests and API integration tests (moto, no AWS access needed).
 
-Remote (deployed-stack) integration and UI test runs still send `X-User-Id` and fail against the token-checking API until PD-38 moves them to Cognito users.
+To run the integration tests against a deployed stack, set `PLAYDATE_API_URL` (plus AWS credentials; `TABLE_NAME` defaults to `playdate`).
 
-To run the integration tests against a deployed stack, set `PLAYDATE_API_URL` (plus `TABLE_NAME` and AWS credentials). The existing `admin` user must already exist (`infra/seed_admin.py`) and is left unchanged. The other test users (`lead1`..`lead3`, `wrangler1`..`wrangler3`, `newbie`) are created in the real table and deleted afterward.
+UI tests (Playwright, headless Chromium) run against a deployed site: `PLAYDATE_SITE_URL=<WebsiteUrl output> uv run pytest tests/ui`. They are skipped when the variable is unset. One-time browser install: `uv run playwright install chromium`.
 
-UI tests (Playwright, headless Chromium) run against a deployed site: `PLAYDATE_SITE_URL=<WebsiteUrl output> uv run pytest tests/ui`. They are skipped when the variable is unset. One-time browser install: `uv run playwright install chromium`. They use the seeded test users (`infra/seed_test_users.py`) and clean up the events they create.
+Both remote suites create throwaway Cognito users (`pd-itest-*@example.com` / `pd-uitest-*@example.com`, random passwords, no email sent) with matching profiles, get tokens with `ADMIN_USER_PASSWORD_AUTH`, and delete the users, profiles, and events they create afterward (`tests/cognito_users.py`). Pool and client IDs come from the `PlayDateStack` outputs. UI tests sign in by putting tokens in `localStorage`, except one test that goes through the hosted login page.
 
 See `SPEC.md` for requirements and project phases.
 
