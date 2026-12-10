@@ -61,7 +61,23 @@ class PlayDateStack(Stack):
         )
         table.grant_read_write_data(fn)
 
-        api = apigw.HttpApi(self, "Api", api_name="playdate")
+        api = apigw.HttpApi(
+            self,
+            "Api",
+            api_name="playdate",
+            cors_preflight=apigw.CorsPreflightOptions(
+                allow_origins=["*"],
+                allow_methods=[
+                    apigw.CorsHttpMethod.GET,
+                    apigw.CorsHttpMethod.POST,
+                    apigw.CorsHttpMethod.PUT,
+                    apigw.CorsHttpMethod.DELETE,
+                    apigw.CorsHttpMethod.OPTIONS,
+                ],
+                allow_headers=["Content-Type", "X-User-Id"],
+                max_age=Duration.hours(1),
+            ),
+        )
         integration = integrations.HttpLambdaIntegration(
             "RouterIntegration", fn, payload_format_version=apigw.PayloadFormatVersion.VERSION_1_0
         )

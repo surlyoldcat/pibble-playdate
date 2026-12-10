@@ -57,3 +57,17 @@ def test_routes(template: Template) -> None:
 def test_outputs(template: Template) -> None:
     template.has_output("ApiUrl", {})
     template.has_output("TableName", {})
+
+
+def test_cors(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::ApiGatewayV2::Api",
+        {
+            "CorsConfiguration": {
+                "AllowOrigins": ["*"],
+                "AllowMethods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "AllowHeaders": ["Content-Type", "X-User-Id"],
+                "MaxAge": 3600,
+            }
+        },
+    )
