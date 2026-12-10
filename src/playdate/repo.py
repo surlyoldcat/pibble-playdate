@@ -1,0 +1,84 @@
+import os
+from datetime import UTC, datetime
+
+import boto3
+from boto3.dynamodb.conditions import Key
+
+_table = None
+KEY_ATTRS = ("PK", "SK", "GSI1PK", "GSI1SK")
+
+
+def table():
+    global _table
+    if _table is None:
+        _table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+    return _table
+
+
+def now_iso():
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _strip(item):
+    return {k: v for k, v in item.items() if k not in KEY_ATTRS}
+
+
+def _event_from_item(item):
+    event = _strip(item)
+    event["id"] = event.pop("eventId")
+    return event
+
+
+def get_user(user_id):
+    item = table().get_item(Key={"PK": f"USER#{user_id}", "SK": "PROFILE"}).get("Item")
+    return _strip(item) if item else None
+
+
+def put_user(user):
+    item = {
+        **user,
+        "PK": f"USER#{user['userId']}",
+        "SK": "PROFILE",
+        "GSI1PK": "USERS",
+        "GSI1SK": f"{user['displayName']}#{user['userId']}",
+    }
+    table().put_item(Item=item)
+
+
+def list_users():
+    resp = table().query(
+        IndexName="GSI1", KeyConditionExpression=Key("GSI1PK").eq("USERS")
+    )
+    return [_strip(i) for i in resp["Items"]]
+
+
+def get_event(event_id):
+    item = table().get_item(Key={"PK": f"EVENT#{event_id}", "SK": "EVENT"}).get("Item")
+    return _event_from_item(item) if item else None
+
+
+def put_event(event, create=False):
+    item = {k: v for k, v in event.items() if k != "id"}
+    item.update(
+        {
+            "PK": f"EVENT#{event['id']}",
+            "SK": "EVENT",
+            "GSI1PK": "EVENTS",
+            "GSI1SK": f"{event['startsAt']}#{event['id']}",
+            "eventId": event["id"],
+        }
+    )
+    kwargs = {"ConditionExpression": "attribute_not_exists(PK)"} if create else {}
+    table().put_item(Item=item, **kwargs)
+
+
+def delete_event(event_id):
+    table().delete_item(Key={"PK": f"EVENT#{event_id}", "SK": "EVENT"})
+
+
+def list_upcoming_events():
+    resp = table().query(
+        IndexName="GSI1",
+        KeyConditionExpression=Key("GSI1PK").eq("EVENTS") & Key("GSI1SK").gte(now_iso()),
+    )
+    return [_event_from_item(i) for i in resp["Items"]]
