@@ -5,7 +5,7 @@ VBAS Doggo Playgroup Thingy: a small, low-cost web app for signing up for and ma
 ## Stack
 - Frontend: vanilla HTML/CSS/JS (`web/`)
 - Backend: AWS serverless (API Gateway, Lambda with Python 3.13, DynamoDB), deployed with CDK
-- Auth: AWS Cognito with social sign-in
+- Auth: AWS Cognito (email + password; social sign-in later)
 
 ## Local development
 `./start-web.sh` serves the wireframe at http://localhost:8000, and `./stop-web.sh` stops it.
@@ -19,6 +19,26 @@ UI tests (Playwright, headless Chromium) run against a deployed site: `PLAYDATE_
 
 See `SPEC.md` for requirements and project phases.
 
+
+## Authentication and authorization
+
+The app is invitation-only. Phase 4 (epic PD-23) is in progress. Today only the Cognito user pool and hosted login exist (PD-33); the API still uses the placeholder `X-User-Id` header.
+
+**Sign-up flow**
+1. An admin adds an invite for the person's email in the app (PD-34, PD-37) and sends them the site URL by text or email. The app does not send email.
+2. The person opens the site and is redirected to Cognito's hosted login page. They choose "Sign up", enter their email and a password, and confirm with the code Cognito emails them.
+3. A pre sign-up Lambda trigger rejects any email that has no unused invite (PD-34).
+4. On their first API call, a profile is created with level `none`, and they are asked for a display name (PD-35, PD-36).
+5. Admins see them as pending and assign a level (`wrangler` or `lead`). Until then they can view events but not join them.
+
+**Login and API calls**
+- The site uses the OAuth authorization code flow with PKCE against Cognito's hosted login, written in plain JS with no SDK (PD-36). Tokens are stored in the browser. ID and access tokens last 1 hour; the refresh token lasts 90 days, so users rarely log in again.
+- Requests send `Authorization: Bearer <token>`. An API Gateway JWT authorizer validates it, and the Lambda uses the Cognito `sub` as the `userId` (PD-35).
+- Authorization (admin, level checks) stays in the Lambda, based on the user's DynamoDB profile, not Cognito groups.
+
+**Cognito setup** (`infra/stack.py`): Lite tier (free at this scale), email as the username, Cognito's default email for verification codes (no SES), hosted login domain `pibble-playdate`, and a public web app client with callbacks to the CloudFront URL and `http://localhost:8000/`. Stack outputs: `UserPoolId`, `UserPoolClientId`, `CognitoDomainUrl`.
+
+Social sign-in (Google, Facebook) is deferred. Each invite allows one login method; accounts are not linked across methods.
 
 ## DynamoDB data model
 
