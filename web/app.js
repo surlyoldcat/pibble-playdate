@@ -62,7 +62,7 @@ async function listView(seq = routeSeq) {
   view.innerHTML = `
     <h1>Upcoming Play Dates</h1>
     ${me.level === "none" && !me.isAdmin ? `<p class="note">Welcome! An admin needs to approve your account before you can sign up for events.</p>` : ""}
-    ${me.isAdmin ? `<p><a class="btn" href="#/new">+ New event</a> <a class="btn secondary" href="#/users">Manage levels</a></p>` : ""}
+    ${me.isAdmin ? `<p><a class="btn" href="#/new">+ New event</a> <a class="btn secondary" href="#/users">Users</a> <a class="btn secondary" href="#/invites">Invites</a></p>` : ""}
     ${events.map((e) => `
       <a class="card" href="#/event/${e.id}">
         <h2>${esc(e.title)}</h2>
@@ -99,33 +99,81 @@ async function detailView(id, seq = routeSeq) {
     ${me.isAdmin ? `<div class="actions"><a class="btn secondary" href="#/edit/${e.id}">Edit</a><button class="danger" id="delete">Delete event</button></div>` : ""}`;
 
   const on = (sel, fn) => view.querySelector(sel)?.addEventListener("click", fn);
-  on("#signup", guard(async () => { await api.join(id); await detailView(id); }));
-  on("#leave", guard(async () => { await api.leave(id); await detailView(id); }));
+  on("#signup", guard(async () => { await api.join(id); await detailView(id, seq); }));
+  on("#leave", guard(async () => { await api.leave(id); await detailView(id, seq); }));
   on("#delete", guard(async () => {
     if (confirm("Delete this event?")) { await api.deleteEvent(id); location.hash = "#/"; }
   }));
 }
 
+const isPending = (u) => u.level === "none" && !u.isAdmin;
+const day = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium" }).format(new Date(iso));
+
 async function usersView(seq = routeSeq) {
-  if (!me.isAdmin) { view.innerHTML = "<p>Only admins can manage levels.</p>"; return; }
+  if (!me.isAdmin) { view.innerHTML = "<p>Only admins can manage users.</p>"; return; }
   users = byId(await api.listUsers());
   if (seq !== routeSeq) return;
+  const list = Object.values(users).sort((a, b) => isPending(b) - isPending(a));
+  const pending = list.filter(isPending).length;
   view.innerHTML = `
     <p><a href="#/">&larr; All events</a></p>
-    <h1>Manage levels</h1>
+    <h1>Users</h1>
+    ${pending ? `<p class="note">${pending} new ${pending === 1 ? "user is" : "users are"} waiting for a level. Set "wrangler" or "lead" to let them sign up for events.</p>` : ""}
     <ul class="people">
-      ${Object.values(users).map((u) => `
-        <li><span>${esc(u.displayName || u.email)}</span>
-        <select data-user="${u.userId}">
-          ${["none", "wrangler", "lead"].map((l) => `<option${u.level === l ? " selected" : ""}>${l}</option>`).join("")}
-        </select></li>`).join("")}
+      ${list.map((u) => `
+        <li class="${isPending(u) ? "pending" : ""}">
+          <span>${esc(u.displayName || "(no name yet)")}${isPending(u) ? ` <span class="badge pending">Pending</span>` : ""}${u.isAdmin ? ` <span class="badge lead">Admin</span>` : ""}
+            <br><span class="muted">${esc(u.email)}</span></span>
+          <select data-user="${u.userId}" aria-label="Level for ${esc(u.displayName || u.email)}">
+            ${["none", "wrangler", "lead"].map((l) => `<option${u.level === l ? " selected" : ""}>${l}</option>`).join("")}
+          </select></li>`).join("")}
     </ul>
     <p class="note">Changing a level updates upcoming events. Setting "none" removes the user from them.</p>`;
   view.querySelectorAll("[data-user]").forEach((sel) =>
     sel.addEventListener("change", guard(async () => {
       await api.setUserLevel(sel.dataset.user, sel.value);
-      users = byId(await api.listUsers());
       me = await api.getMe();
+      await usersView(seq);
+    })));
+}
+
+async function invitesView(seq = routeSeq) {
+  if (!me.isAdmin) { view.innerHTML = "<p>Only admins can manage invites.</p>"; return; }
+  const invites = await api.listInvites();
+  if (seq !== routeSeq) return;
+  invites.sort((a, b) => !!a.usedAt - !!b.usedAt || a.email.localeCompare(b.email));
+  const siteUrl = location.origin + "/";
+  view.innerHTML = `
+    <p><a href="#/">&larr; All events</a></p>
+    <h1>Invites</h1>
+    <form id="invite-form">
+      <label>Email address <input name="email" type="email" required autocomplete="off"></label>
+      <button type="submit">Add invite</button>
+    </form>
+    <p class="note">After adding an invite, send the person this link and tell them to choose
+      "I received an invitation" and sign up with the invited email address:<br>
+      <code id="site-url">${esc(siteUrl)}</code> <button id="copy-url" class="secondary small" type="button">Copy</button></p>
+    <ul class="people">
+      ${invites.map((i) => `
+        <li><span>${esc(i.email)}<br><span class="muted">Invited ${day(i.invitedAt)}${i.usedAt ? ` · signed up ${day(i.usedAt)}` : ""}</span></span>
+          ${i.usedAt ? `<span class="badge ok">Used</span>`
+            : `<span><span class="badge pending">Pending</span> <button class="danger small" data-delete="${esc(i.email)}">Delete</button></span>`}
+        </li>`).join("") || "<li>No invites yet.</li>"}
+    </ul>`;
+  view.querySelector("#invite-form").addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    await api.createInvite(new FormData(ev.target).get("email"));
+    await invitesView(seq);
+  }));
+  view.querySelector("#copy-url").addEventListener("click", guard(async (ev) => {
+    await navigator.clipboard.writeText(siteUrl);
+    ev.target.textContent = "Copied";
+  }));
+  view.querySelectorAll("[data-delete]").forEach((btn) =>
+    btn.addEventListener("click", guard(async () => {
+      if (!confirm(`Delete the invite for ${btn.dataset.delete}?`)) return;
+      await api.deleteInvite(btn.dataset.delete);
+      await invitesView(seq);
     })));
 }
 
@@ -160,6 +208,7 @@ const route = guard(async () => {
   if (page === "new") return formView();
   if (page === "edit") return formView(id);
   if (page === "users") return usersView();
+  if (page === "invites") return invitesView();
   return listView();
 });
 

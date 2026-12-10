@@ -33,3 +33,6 @@ ul.people { list-style: none; padding: 0; }
 ul.people li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
 .note { background: #fff4e5; border-left: 4px solid var(--bg2); padding: .5rem .75rem; margin: .75rem 0; }
 .error { max-width: 40rem; margin: 1rem auto 0; padding: .5rem .75rem; background: #fdecea; border-left: 4px solid var(--warn); color: var(--warn); }
+.badge.pending { background: var(--bg2); }
+ul.people li.pending { background: #fff4e5; padding-left: .5rem; padding-right: .5rem; }
+code { background: #f3f3f3; padding: .1rem .3rem; border-radius: .2rem; word-break: break-all; }
