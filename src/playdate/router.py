@@ -1,9 +1,12 @@
 import json
 import re
+from collections.abc import Callable
+from typing import Any
 
 from playdate.auth import get_caller
 from playdate.handlers import events, participants, users
 from playdate.responses import error
+from playdate.types import Item, Response
 
 ROUTES = [
     ("GET", "/events", events.list_events),
@@ -24,7 +27,7 @@ COMPILED = [
 ]
 
 
-def match_route(method, path):
+def match_route(method: str | None, path: str) -> tuple[Callable | None, dict[str, str] | None]:
     for route_method, pattern, handler in COMPILED:
         m = pattern.match(path)
         if m and route_method == method:
@@ -33,7 +36,7 @@ def match_route(method, path):
 
 
 # Expects API Gateway payload format 1.0 (httpMethod/path); the HTTP API integration must pin it.
-def lambda_handler(event, context):
+def lambda_handler(event: Item, context: Any) -> Response:
     handler, params = match_route(event.get("httpMethod"), event.get("path", ""))
     if handler is None:
         return error(404, "Route not found")

@@ -1,40 +1,43 @@
 import os
 from datetime import UTC, datetime
+from typing import Any
 
 import boto3
 from boto3.dynamodb.conditions import Key
 
-_table = None
+from playdate.types import Item
+
+_table: Any = None
 KEY_ATTRS = ("PK", "SK", "GSI1PK", "GSI1SK")
 
 
-def table():
+def table() -> Any:
     global _table
     if _table is None:
         _table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
     return _table
 
 
-def now_iso():
+def now_iso() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _strip(item):
+def _strip(item: Item) -> Item:
     return {k: v for k, v in item.items() if k not in KEY_ATTRS}
 
 
-def _event_from_item(item):
+def _event_from_item(item: Item) -> Item:
     event = _strip(item)
     event["id"] = event.pop("eventId")
     return event
 
 
-def get_user(user_id):
+def get_user(user_id: str) -> Item | None:
     item = table().get_item(Key={"PK": f"USER#{user_id}", "SK": "PROFILE"}).get("Item")
     return _strip(item) if item else None
 
 
-def put_user(user):
+def put_user(user: Item) -> None:
     item = {
         **user,
         "PK": f"USER#{user['userId']}",
@@ -45,19 +48,19 @@ def put_user(user):
     table().put_item(Item=item)
 
 
-def list_users():
+def list_users() -> list[Item]:
     resp = table().query(
         IndexName="GSI1", KeyConditionExpression=Key("GSI1PK").eq("USERS")
     )
     return [_strip(i) for i in resp["Items"]]
 
 
-def get_event(event_id):
+def get_event(event_id: str) -> Item | None:
     item = table().get_item(Key={"PK": f"EVENT#{event_id}", "SK": "EVENT"}).get("Item")
     return _event_from_item(item) if item else None
 
 
-def put_event(event, create=False):
+def put_event(event: Item, create: bool = False) -> None:
     item = {k: v for k, v in event.items() if k != "id"}
     item.update(
         {
@@ -72,11 +75,11 @@ def put_event(event, create=False):
     table().put_item(Item=item, **kwargs)
 
 
-def delete_event(event_id):
+def delete_event(event_id: str) -> None:
     table().delete_item(Key={"PK": f"EVENT#{event_id}", "SK": "EVENT"})
 
 
-def list_upcoming_events():
+def list_upcoming_events() -> list[Item]:
     resp = table().query(
         IndexName="GSI1",
         KeyConditionExpression=Key("GSI1PK").eq("EVENTS") & Key("GSI1SK").gte(now_iso()),

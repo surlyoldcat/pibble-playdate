@@ -28,6 +28,8 @@ This project will require tooling to talk to
 - For Python, use `uv` as the package manager. Do not use `pip` unless absolutely necessary.
 - Follow all Python best practices for structuring projects.
 - Use git for version control and checkpoints.
+- Use type hints for function signatures and class definitions. And anywhere else where type hints improve readability.
+- Use Ruff as a linter for Python.
 - Keep the code simple. No over-engineering. Code should be simple and readable. 
 - Limit code comments- this is not shared production code. Simpler is better.
 - Always ensure that no sensitive files or data is committed to git- use `.gitignore` to exclude things like `.env` files, API keys, or other credentials.

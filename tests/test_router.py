@@ -1,9 +1,13 @@
 import json
+from typing import Any
 
 from playdate.router import lambda_handler
+from tests.conftest import Store
 
 
-def call(method, path, user=None, body=None):
+def call(
+    method: str, path: str, user: str | None = None, body: Any = None
+) -> tuple[int, Any]:
     event = {
         "httpMethod": method,
         "path": path,
@@ -17,32 +21,32 @@ def call(method, path, user=None, body=None):
 EVENT_INPUT = {"title": "T", "location": "L", "startsAt": "2027-01-01T18:00:00Z"}
 
 
-def test_unknown_route_404(db):
+def test_unknown_route_404(db: Store) -> None:
     assert call("GET", "/nope", "admin")[0] == 404
     assert call("PATCH", "/events", "admin")[0] == 404
 
 
-def test_missing_header_401(db):
+def test_missing_header_401(db: Store) -> None:
     status, body = call("GET", "/events")
     assert status == 401
     assert "message" in body
 
 
-def test_unknown_user_401(db):
+def test_unknown_user_401(db: Store) -> None:
     assert call("GET", "/events", "nobody")[0] == 401
 
 
-def test_invalid_json_400(db):
+def test_invalid_json_400(db: Store) -> None:
     event = {"httpMethod": "POST", "path": "/events", "headers": {"x-user-id": "admin"}, "body": "{"}
     assert lambda_handler(event, None)["statusCode"] == 400
 
 
-def test_list_events_upcoming_only_sorted(db):
+def test_list_events_upcoming_only_sorted(db: Store) -> None:
     status, events = call("GET", "/events", "newbie")
     assert status == 200 and [e["id"] for e in events] == ["e1", "e2"]
 
 
-def test_get_event(db):
+def test_get_event(db: Store) -> None:
     status, event = call("GET", "/events/e1", "newbie")
     assert status == 200 and event["id"] == "e1" and len(event["participants"]) == 1
     assert "PK" not in event and "eventId" not in event
@@ -50,7 +54,7 @@ def test_get_event(db):
     assert call("GET", "/events/zzz", "newbie")[0] == 404
 
 
-def test_create_update_delete_event(db):
+def test_create_update_delete_event(db: Store) -> None:
     status, event = call("POST", "/events", "admin", {**EVENT_INPUT, "startsAt": "2999-03-01T10:00:00-08:00"})
     assert status == 201 and event["status"] == "unconfirmed" and event["participants"] == []
     assert event["startsAt"] == "2999-03-01T18:00:00Z"
@@ -66,14 +70,14 @@ def test_create_update_delete_event(db):
     assert call("DELETE", "/events/zzz", "admin")[0] == 404
 
 
-def test_update_keeps_participants_and_reorders(db):
+def test_update_keeps_participants_and_reorders(db: Store) -> None:
     status, event = call("PUT", "/events/e1", "admin", {**EVENT_INPUT, "startsAt": "2999-03-01T18:00:00Z"})
     assert status == 200 and len(event["participants"]) == 1
     status, events = call("GET", "/events", "admin")
     assert [e["id"] for e in events] == ["e2", "e1"]
 
 
-def test_event_admin_only_and_validation(db):
+def test_event_admin_only_and_validation(db: Store) -> None:
     assert call("POST", "/events", "lead", EVENT_INPUT)[0] == 403
     assert call("PUT", "/events/e1", "lead", EVENT_INPUT)[0] == 403
     assert call("DELETE", "/events/e1", "lead")[0] == 403
@@ -84,7 +88,7 @@ def test_event_admin_only_and_validation(db):
     assert call("PUT", "/events/zzz", "admin", EVENT_INPUT)[0] == 404
 
 
-def test_join_and_leave(db):
+def test_join_and_leave(db: Store) -> None:
     status, event = call("PUT", "/events/e1/participants/me", "wrangler")
     assert status == 200
     assert [p["userId"] for p in event["participants"]] == ["lead", "wrangler"]
@@ -96,38 +100,38 @@ def test_join_and_leave(db):
     assert status == 200 and [p["userId"] for p in event["participants"]] == ["lead"]
 
 
-def test_status_transitions(db):
+def test_status_transitions(db: Store) -> None:
     call("PUT", "/events/e2/participants/me", "wrangler")
     call("PUT", "/events/e2/participants/me", "admin")
-    status, event = call("PUT", "/events/e2/participants/me", "lead")
+    _, event = call("PUT", "/events/e2/participants/me", "lead")
     assert event["status"] == "confirmed" and db["events"]["e2"]["status"] == "confirmed"
-    status, event = call("DELETE", "/events/e2/participants/me", "lead")
+    _status, event = call("DELETE", "/events/e2/participants/me", "lead")
     assert event["status"] == "unconfirmed" and db["events"]["e2"]["status"] == "unconfirmed"
 
 
-def test_no_lead_stays_unconfirmed(db):
+def test_no_lead_stays_unconfirmed(db: Store) -> None:
     db["users"]["admin"]["level"] = "wrangler"
     db["users"]["lead"]["level"] = "wrangler"
     for user in ("wrangler", "admin", "lead"):
-        status, event = call("PUT", "/events/e2/participants/me", user)
+        _status, event = call("PUT", "/events/e2/participants/me", user)
     assert len(event["participants"]) == 3 and event["status"] == "unconfirmed"
 
 
-def test_join_forbidden_at_level_none_but_leave_allowed(db):
+def test_join_forbidden_at_level_none_but_leave_allowed(db: Store) -> None:
     assert call("PUT", "/events/e1/participants/me", "newbie")[0] == 403
     assert call("DELETE", "/events/e1/participants/me", "newbie")[0] == 200
     assert call("PUT", "/events/zzz/participants/me", "lead")[0] == 404
     assert call("DELETE", "/events/zzz/participants/me", "lead")[0] == 404
 
 
-def test_users_me_and_list(db):
+def test_users_me_and_list(db: Store) -> None:
     status, me = call("GET", "/users/me", "wrangler")
     assert status == 200 and me["level"] == "wrangler"
     status, users = call("GET", "/users", "admin")
     assert status == 200 and len(users) == 4
 
 
-def test_set_level_updates_upcoming_not_past(db):
+def test_set_level_updates_upcoming_not_past(db: Store) -> None:
     status, user = call("PUT", "/users/wrangler/level", "admin", {"level": "lead"})
     assert status == 200 and user["level"] == "lead" and db["users"]["wrangler"]["level"] == "lead"
     call("PUT", "/events/e1/participants/me", "wrangler")
@@ -136,7 +140,7 @@ def test_set_level_updates_upcoming_not_past(db):
     assert db["events"]["past"]["participants"][0]["level"] == "wrangler"
 
 
-def test_set_level_none_removes_from_upcoming_and_recomputes(db):
+def test_set_level_none_removes_from_upcoming_and_recomputes(db: Store) -> None:
     for user in ("wrangler", "admin"):
         call("PUT", "/events/e1/participants/me", user)
     assert db["events"]["e1"]["status"] == "confirmed"
@@ -148,7 +152,7 @@ def test_set_level_none_removes_from_upcoming_and_recomputes(db):
     assert [p["userId"] for p in db["events"]["past"]["participants"]] == ["wrangler"]
 
 
-def test_set_level_downgrade_lead_unconfirms(db):
+def test_set_level_downgrade_lead_unconfirms(db: Store) -> None:
     for user in ("wrangler", "admin"):
         call("PUT", "/events/e1/participants/me", user)
     call("PUT", "/users/lead/level", "admin", {"level": "wrangler"})
@@ -156,7 +160,7 @@ def test_set_level_downgrade_lead_unconfirms(db):
     assert db["events"]["e1"]["status"] == "unconfirmed"
 
 
-def test_users_permissions_and_validation(db):
+def test_users_permissions_and_validation(db: Store) -> None:
     assert call("GET", "/users", "lead")[0] == 403
     assert call("PUT", "/users/newbie/level", "lead", {"level": "lead"})[0] == 403
     assert call("PUT", "/users/newbie/level", "admin", {"level": "boss"})[0] == 400

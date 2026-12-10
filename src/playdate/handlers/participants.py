@@ -1,9 +1,12 @@
+from typing import Any
+
 from playdate import repo
 from playdate.responses import error, json_response
 from playdate.rules import can_join, compute_status
+from playdate.types import Item, Response
 
 
-def join(caller, params, body):
+def join(caller: Item, params: dict[str, str], body: Any) -> Response:
     if not can_join(caller["level"]):
         return error(403, "Level must be wrangler or lead to join")
     event = repo.get_event(params["eventId"])
@@ -22,7 +25,7 @@ def join(caller, params, body):
     return json_response(200, event)
 
 
-def leave(caller, params, body):
+def leave(caller: Item, params: dict[str, str], body: Any) -> Response:
     event = repo.get_event(params["eventId"])
     if event is None:
         return error(404, "Event not found")
