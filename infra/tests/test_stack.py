@@ -32,7 +32,7 @@ def test_table(template: Template) -> None:
             ],
         },
     )
-    template.has_resource("AWS::DynamoDB::Table", {"DeletionPolicy": "Retain"})
+    template.has_resource("AWS::DynamoDB::Table", {"DeletionPolicy": "Delete"})
 
 
 def test_lambda(template: Template) -> None:

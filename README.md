@@ -57,4 +57,4 @@ Single table `playdate`, on-demand billing, one GSI (`GSI1`, keys `GSI1PK`/`GSI1
 - Pattern 1 excludes past events, which is also why level changes (11) leave past events untouched.
 - Users are created on first sign-in (Phase 4); Phase 2 seeds them in tests/CDK. The admin is a normal User item with `isAdmin` set.
 - No TTL; old events stay in place.
-- CDK: `BillingMode.PAY_PER_REQUEST`, point-in-time recovery off, `RemovalPolicy.RETAIN`.
+- CDK: `BillingMode.PAY_PER_REQUEST`, point-in-time recovery off, `RemovalPolicy.DESTROY` (the table is deleted with the stack).
