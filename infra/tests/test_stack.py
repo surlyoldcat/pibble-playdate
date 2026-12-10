@@ -48,7 +48,7 @@ def test_lambda(template: Template) -> None:
 
 def test_routes(template: Template) -> None:
     expected = {f"{m.value} {path}" for path, methods in ROUTES for m in methods}
-    assert len(expected) == 10
+    assert len(expected) == 13
     routes = template.find_resources("AWS::ApiGatewayV2::Route")
     actual = {r["Properties"]["RouteKey"] for r in routes.values()}
     assert actual == expected
@@ -164,3 +164,12 @@ def test_user_pool_client(template: Template) -> None:
     )
     for name in ("UserPoolId", "UserPoolClientId", "CognitoDomainUrl"):
         template.has_output(name, {})
+
+
+def test_pre_sign_up_trigger(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::Lambda::Function", {"Handler": "playdate.presignup.lambda_handler"}
+    )
+    template.has_resource_properties(
+        "AWS::Cognito::UserPool", {"LambdaConfig": {"PreSignUp": Match.any_value()}}
+    )

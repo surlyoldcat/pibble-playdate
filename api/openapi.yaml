@@ -179,6 +179,60 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /invites:
+    get:
+      summary: List invites (admin only)
+      operationId: listInvites
+      responses:
+        "200":
+          description: Invites
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Invite" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Invite an email address (admin only). Only invited emails can sign up.
+      operationId: createInvite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, description: Stored lowercased }
+      responses:
+        "201":
+          description: Created invite
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invite" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /invites/{email}:
+    parameters:
+      - name: email
+        in: path
+        required: true
+        schema: { type: string, format: email }
+    delete:
+      summary: Delete an unused invite (admin only)
+      operationId: deleteInvite
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
 components:
   securitySchemes:
     placeholderUser:
@@ -220,6 +274,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflicts with existing state
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
     Error:
@@ -242,6 +301,15 @@ components:
         addedAt: { type: string, format: date-time, description: UTC }
         level: { $ref: "#/components/schemas/Level" }
         isAdmin: { type: boolean }
+
+    Invite:
+      type: object
+      required: [email, invitedAt, invitedBy]
+      properties:
+        email: { type: string, format: email }
+        invitedAt: { type: string, format: date-time, description: UTC }
+        invitedBy: { type: string, description: userId of the admin }
+        usedAt: { type: string, format: date-time, description: Set when the invitee's profile is created }
 
     Participant:
       type: object

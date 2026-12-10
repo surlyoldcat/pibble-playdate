@@ -85,3 +85,31 @@ def list_upcoming_events() -> list[Item]:
         KeyConditionExpression=Key("GSI1PK").eq("EVENTS") & Key("GSI1SK").gte(now_iso()),
     )
     return [_event_from_item(i) for i in resp["Items"]]
+
+
+def _invite_key(email: str) -> Item:
+    return {"PK": f"INVITE#{email}", "SK": "INVITE"}
+
+
+def get_invite(email: str) -> Item | None:
+    item = table().get_item(Key=_invite_key(email)).get("Item")
+    return _strip(item) if item else None
+
+
+def create_invite(invite: Item) -> None:
+    item = {
+        **invite,
+        **_invite_key(invite["email"]),
+        "GSI1PK": "INVITES",
+        "GSI1SK": invite["email"],
+    }
+    table().put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
+
+
+def list_invites() -> list[Item]:
+    resp = table().query(IndexName="GSI1", KeyConditionExpression=Key("GSI1PK").eq("INVITES"))
+    return [_strip(i) for i in resp["Items"]]
+
+
+def delete_invite(email: str) -> None:
+    table().delete_item(Key=_invite_key(email))
