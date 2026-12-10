@@ -1,19 +1,22 @@
+from typing import Any
+
 from playdate import repo
 from playdate.responses import error, json_response
 from playdate.rules import LEVELS, compute_status
+from playdate.types import Item, Response
 
 
-def list_users(caller, params, body):
+def list_users(caller: Item, params: dict[str, str], body: Any) -> Response:
     if not caller["isAdmin"]:
         return error(403, "Admin only")
     return json_response(200, repo.list_users())
 
 
-def get_me(caller, params, body):
+def get_me(caller: Item, params: dict[str, str], body: Any) -> Response:
     return json_response(200, caller)
 
 
-def set_user_level(caller, params, body):
+def set_user_level(caller: Item, params: dict[str, str], body: Any) -> Response:
     if not caller["isAdmin"]:
         return error(403, "Admin only")
     user = repo.get_user(params["userId"])

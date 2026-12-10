@@ -2,7 +2,9 @@ import json
 import os
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import boto3
 import pytest
@@ -12,6 +14,8 @@ from playdate import repo
 from playdate.router import lambda_handler
 
 API_URL = os.environ.get("PLAYDATE_API_URL")
+
+ApiCall = Callable[..., tuple[int, Any]]
 
 USERS = {
     "admin": ("Ada Admin", "lead", True),
@@ -25,11 +29,11 @@ USERS = {
 }
 
 
-def iso(days):
+def iso(days: int) -> str:
     return (datetime.now(UTC) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def create_table():
+def create_table() -> Any:
     return boto3.resource("dynamodb").create_table(
         TableName="playdate",
         KeySchema=[
@@ -53,7 +57,7 @@ def create_table():
     )
 
 
-def seed_users():
+def seed_users() -> None:
     for user_id, (name, level, is_admin) in USERS.items():
         repo.put_user(
             {
@@ -67,7 +71,9 @@ def seed_users():
         )
 
 
-def local_call(method, path, user=None, body=None):
+def local_call(
+    method: str, path: str, user: str | None = None, body: Any = None
+) -> tuple[int, Any]:
     event = {
         "httpMethod": method,
         "path": path,
@@ -78,7 +84,9 @@ def local_call(method, path, user=None, body=None):
     return resp["statusCode"], json.loads(resp["body"]) if resp["body"] else None
 
 
-def remote_call(method, path, user=None, body=None):
+def remote_call(
+    method: str, path: str, user: str | None = None, body: Any = None
+) -> tuple[int, Any]:
     req = urllib.request.Request(
         API_URL.rstrip("/") + path,
         method=method,
@@ -94,7 +102,7 @@ def remote_call(method, path, user=None, body=None):
 
 
 @pytest.fixture
-def api(monkeypatch):
+def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApiCall]:
     if API_URL:
         yield from _remote_api()
         return
@@ -110,12 +118,14 @@ def api(monkeypatch):
     monkeypatch.setattr(repo, "_table", None)
 
 
-def _remote_api():
+def _remote_api() -> Iterator[ApiCall]:
     # Remote runs reset the seeded users to their baseline levels and delete events they create.
     seed_users()
     created = []
 
-    def call(method, path, user=None, body=None):
+    def call(
+        method: str, path: str, user: str | None = None, body: Any = None
+    ) -> tuple[int, Any]:
         status, resp = remote_call(method, path, user, body)
         if method == "POST" and path == "/events" and status == 201:
             created.append(resp["id"])

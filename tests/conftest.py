@@ -1,11 +1,15 @@
 import copy
+from collections.abc import Iterable
+from typing import Any
 
 import pytest
 
 from playdate import repo
 
+Store = dict[str, Any]
 
-def make_user(user_id, display_name, level, is_admin=False):
+
+def make_user(user_id: str, display_name: str, level: str, is_admin: bool = False) -> Store:
     return {
         "userId": user_id,
         "displayName": display_name,
@@ -16,7 +20,12 @@ def make_user(user_id, display_name, level, is_admin=False):
     }
 
 
-def make_event(event_id, starts_at, participants=(), status="unconfirmed"):
+def make_event(
+    event_id: str,
+    starts_at: str,
+    participants: Iterable[Store] = (),
+    status: str = "unconfirmed",
+) -> Store:
     return {
         "id": event_id,
         "title": f"Event {event_id}",
@@ -27,7 +36,7 @@ def make_event(event_id, starts_at, participants=(), status="unconfirmed"):
     }
 
 
-def participant(user):
+def participant(user: Store) -> Store:
     return {"userId": user["userId"], "displayName": user["displayName"], "level": user["level"]}
 
 
@@ -43,7 +52,7 @@ PAST = "2000-01-01T18:00:00Z"
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db(monkeypatch: pytest.MonkeyPatch) -> Store:
     store = {"users": {u["userId"]: copy.deepcopy(u) for u in USERS}, "events": {}}
     by_id = {u["userId"]: u for u in USERS}
     store["events"]["e1"] = make_event("e1", FUTURE, [participant(by_id["lead"])])

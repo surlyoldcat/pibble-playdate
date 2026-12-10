@@ -1,16 +1,18 @@
+from typing import Any
+
 import pytest
 
-from tests.integration.conftest import iso
+from tests.integration.conftest import ApiCall, iso
 
 
-def new_event(api, days=30, **overrides):
+def new_event(api: ApiCall, days: int = 30, **overrides: Any) -> dict[str, Any]:
     body = {"title": "Play", "location": "Park", "startsAt": iso(days), **overrides}
     status, event = api("POST", "/events", "admin", body)
     assert status == 201
     return event
 
 
-def join_all(api, event_id, users):
+def join_all(api: ApiCall, event_id: str, users: list[str]) -> dict[str, Any]:
     event = None
     for user in users:
         status, event = api("PUT", f"/events/{event_id}/participants/me", user)
@@ -18,13 +20,13 @@ def join_all(api, event_id, users):
     return event
 
 
-def get(api, event_id):
+def get(api: ApiCall, event_id: str) -> dict[str, Any]:
     status, event = api("GET", f"/events/{event_id}", "admin")
     assert status == 200
     return event
 
 
-def test_auth(api):
+def test_auth(api: ApiCall) -> None:
     assert api("GET", "/events")[0] == 401
     assert api("GET", "/events", "nobody")[0] == 401
     assert api("GET", "/users/me")[0] == 401
@@ -36,7 +38,7 @@ def test_auth(api):
     assert api("PUT", "/users/newbie/level", "lead1", {"level": "lead"})[0] == 403
 
 
-def test_event_crud(api):
+def test_event_crud(api: ApiCall) -> None:
     event = new_event(api, notes="bring water")
     assert event["status"] == "unconfirmed" and event["participants"] == []
     assert get(api, event["id"])["notes"] == "bring water"
@@ -51,7 +53,7 @@ def test_event_crud(api):
     assert api("DELETE", f"/events/{event['id']}", "admin")[0] == 404
 
 
-def test_list_is_soonest_first_and_excludes_past(api):
+def test_list_is_soonest_first_and_excludes_past(api: ApiCall) -> None:
     late = new_event(api, days=60)
     soon = new_event(api, days=10)
     past = new_event(api, days=-10)
@@ -65,7 +67,7 @@ def test_list_is_soonest_first_and_excludes_past(api):
     assert api("GET", f"/events/{past['id']}", "newbie")[0] == 200
 
 
-def test_update_start_time_reorders_list(api):
+def test_update_start_time_reorders_list(api: ApiCall) -> None:
     a = new_event(api, days=10)
     b = new_event(api, days=20)
     body = {"title": "Play", "location": "Park", "startsAt": iso(5)}
@@ -75,7 +77,7 @@ def test_update_start_time_reorders_list(api):
     assert ids == [b["id"], a["id"]]
 
 
-def test_join_forbidden_at_none_leave_allowed(api):
+def test_join_forbidden_at_none_leave_allowed(api: ApiCall) -> None:
     event = new_event(api)
     assert api("PUT", f"/events/{event['id']}/participants/me", "newbie")[0] == 403
     assert api("DELETE", f"/events/{event['id']}/participants/me", "newbie")[0] == 200
@@ -84,7 +86,7 @@ def test_join_forbidden_at_none_leave_allowed(api):
 
 
 @pytest.mark.parametrize("user", ["wrangler1", "lead1"])
-def test_join_and_leave_are_idempotent(api, user):
+def test_join_and_leave_are_idempotent(api: ApiCall, user: str) -> None:
     event = new_event(api)
     path = f"/events/{event['id']}/participants/me"
     api("PUT", path, user)
@@ -105,14 +107,14 @@ def test_join_and_leave_are_idempotent(api, user):
         (["lead1", "wrangler1"], "unconfirmed"),
     ],
 )
-def test_status_is_computed_and_stored(api, users, expected):
+def test_status_is_computed_and_stored(api: ApiCall, users: list[str], expected: str) -> None:
     event = new_event(api)
     returned = join_all(api, event["id"], users)
     assert returned["status"] == expected
     assert get(api, event["id"])["status"] == expected
 
 
-def test_leave_recomputes_status(api):
+def test_leave_recomputes_status(api: ApiCall) -> None:
     event = new_event(api)
     join_all(api, event["id"], ["wrangler1", "wrangler2", "lead1"])
     assert get(api, event["id"])["status"] == "confirmed"
@@ -120,7 +122,7 @@ def test_leave_recomputes_status(api):
     assert get(api, event["id"])["status"] == "unconfirmed"
 
 
-def test_level_change_updates_upcoming_not_past(api):
+def test_level_change_updates_upcoming_not_past(api: ApiCall) -> None:
     upcoming = new_event(api, days=10)
     past = new_event(api, days=-10)
     join_all(api, upcoming["id"], ["wrangler1"])
@@ -133,7 +135,7 @@ def test_level_change_updates_upcoming_not_past(api):
     assert get(api, past["id"])["participants"][0]["level"] == "wrangler"
 
 
-def test_level_change_recomputes_status(api):
+def test_level_change_recomputes_status(api: ApiCall) -> None:
     event = new_event(api)
     join_all(api, event["id"], ["wrangler1", "wrangler2", "wrangler3"])
     assert get(api, event["id"])["status"] == "unconfirmed"
@@ -143,7 +145,7 @@ def test_level_change_recomputes_status(api):
     assert get(api, event["id"])["status"] == "unconfirmed"
 
 
-def test_level_none_removes_from_upcoming_only(api):
+def test_level_none_removes_from_upcoming_only(api: ApiCall) -> None:
     upcoming = new_event(api, days=10)
     past = new_event(api, days=-10)
     join_all(api, upcoming["id"], ["lead1", "wrangler1", "wrangler2"])
@@ -158,7 +160,7 @@ def test_level_none_removes_from_upcoming_only(api):
     assert api("PUT", f"/events/{upcoming['id']}/participants/me", "lead1")[0] == 403
 
 
-def test_users_endpoints(api):
+def test_users_endpoints(api: ApiCall) -> None:
     status, users = api("GET", "/users", "admin")
     assert status == 200 and {"admin", "newbie"} <= {u["userId"] for u in users}
     assert api("GET", "/users/me", "newbie")[1]["level"] == "none"

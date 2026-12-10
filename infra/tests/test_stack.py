@@ -6,11 +6,11 @@ from stack import ROUTES, PlayDateStack
 
 
 @pytest.fixture(scope="module")
-def template():
+def template() -> Template:
     return Template.from_stack(PlayDateStack(cdk.App(), "Test"))
 
 
-def test_table(template):
+def test_table(template: Template) -> None:
     template.has_resource_properties(
         "AWS::DynamoDB::Table",
         {
@@ -35,7 +35,7 @@ def test_table(template):
     template.has_resource("AWS::DynamoDB::Table", {"DeletionPolicy": "Retain"})
 
 
-def test_lambda(template):
+def test_lambda(template: Template) -> None:
     template.has_resource_properties(
         "AWS::Lambda::Function",
         {
@@ -46,7 +46,7 @@ def test_lambda(template):
     )
 
 
-def test_routes(template):
+def test_routes(template: Template) -> None:
     expected = {f"{m.value} {path}" for path, methods in ROUTES for m in methods}
     assert len(expected) == 10
     routes = template.find_resources("AWS::ApiGatewayV2::Route")
@@ -54,6 +54,6 @@ def test_routes(template):
     assert actual == expected
 
 
-def test_outputs(template):
+def test_outputs(template: Template) -> None:
     template.has_output("ApiUrl", {})
     template.has_output("TableName", {})
