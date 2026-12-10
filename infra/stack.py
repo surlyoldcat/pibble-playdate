@@ -30,7 +30,7 @@ ROUTES = [
         [apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE],
     ),
     ("/users", [apigw.HttpMethod.GET]),
-    ("/users/me", [apigw.HttpMethod.GET]),
+    ("/users/me", [apigw.HttpMethod.GET, apigw.HttpMethod.PUT]),
     ("/users/{userId}/level", [apigw.HttpMethod.PUT]),
     ("/invites", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
     ("/invites/{email}", [apigw.HttpMethod.DELETE]),

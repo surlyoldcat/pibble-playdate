@@ -5,7 +5,8 @@ info:
   description: |
     REST API for PlayDate events. All times are UTC ISO 8601; the UI converts to US Pacific.
 
-    Callers send a Cognito ID or access token: `Authorization: Bearer <token>`. API Gateway's JWT
+    Callers send a Cognito ID token: `Authorization: Bearer <token>`. (Access tokens also pass,
+    but have no email claim, so a profile created from one has no email.) API Gateway's JWT
     authorizer rejects missing or invalid tokens (401). The caller's `userId` is the token's `sub`.
     A profile (level `none`) is created on a user's first call, and their invite is marked used.
     The user's `level` and `isAdmin` flag are read from the user record, not from the request.
@@ -261,7 +262,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Cognito ID or access token from the playdate-web app client.
+      description: Cognito ID token from the playdate-web app client.
 
   parameters:
     eventId:
