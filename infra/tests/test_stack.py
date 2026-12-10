@@ -71,3 +71,25 @@ def test_cors(template: Template) -> None:
             }
         },
     )
+
+
+def test_website_bucket(template: Template) -> None:
+    template.has_resource(
+        "AWS::S3::Bucket",
+        {
+            "Properties": {"WebsiteConfiguration": {"IndexDocument": "index.html"}},
+            "DeletionPolicy": "Delete",
+        },
+    )
+    template.has_resource_properties(
+        "AWS::S3::BucketPolicy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [Match.object_like({"Action": "s3:GetObject", "Effect": "Allow", "Principal": {"AWS": "*"}})]
+                )
+            }
+        },
+    )
+    template.resource_count_is("Custom::CDKBucketDeployment", 1)
+    template.has_output("WebsiteUrl", {})

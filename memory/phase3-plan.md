@@ -17,8 +17,8 @@ Written 2026-12-10. Epic PD-22. Backend is deployed (PlayDateStack, us-west-2, a
 
 ## Status
 - [x] PD-26
-- [ ] PD-27
-- [ ] PD-28
-- [ ] PD-29
-- [ ] PD-30
+- [x] PD-27
+- [x] PD-28
+- [x] PD-29
+- [x] PD-30
 - [ ] PD-31
