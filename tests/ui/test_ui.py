@@ -202,3 +202,32 @@ def test_hosted_login_and_logout(signed_out_page: Page, users: CognitoUsers) -> 
 def test_level_none_sees_pending_banner(page: Page, users: CognitoUsers) -> None:
     act_as(page, users, "casey")
     expect(page.locator("#view")).to_contain_text("An admin needs to approve your account")
+
+
+def test_admin_invites(page: Page, api: ApiCall) -> None:
+    email = f"pd-uitest-invite-{uuid.uuid4().hex[:8]}@example.com"
+    try:
+        page.goto(f"{SITE_URL}/#/invites")
+        expect(page.locator("#site-url")).to_have_text(f"{SITE_URL}/")
+        page.fill("input[name=email]", email.upper())
+        page.click("#invite-form button[type=submit]")
+        row = page.locator("ul.people li", has_text=email)
+        expect(row).to_contain_text("Pending")
+
+        page.fill("input[name=email]", email)
+        page.click("#invite-form button[type=submit]")
+        expect(page.locator("#error")).to_contain_text("Invite already exists")
+
+        row.locator("[data-delete]").click()
+        expect(page.locator("ul.people li", has_text=email)).to_have_count(0)
+    finally:
+        api("DELETE", f"/invites/{email}")
+
+
+def test_users_view_highlights_pending(page: Page) -> None:
+    page.goto(f"{SITE_URL}/#/users")
+    casey = page.locator("ul.people li", has_text="Casey Brooks")
+    expect(casey).to_have_class("pending")
+    expect(casey.locator(".badge.pending")).to_be_visible()
+    expect(page.locator("ul.people li", has_text="Sam Chen")).not_to_have_class("pending")
+    expect(page.locator("#view .note").first).to_contain_text("waiting for a level")
