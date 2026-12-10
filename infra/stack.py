@@ -31,6 +31,8 @@ ROUTES = [
     ("/users", [apigw.HttpMethod.GET]),
     ("/users/me", [apigw.HttpMethod.GET]),
     ("/users/{userId}/level", [apigw.HttpMethod.PUT]),
+    ("/invites", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
+    ("/invites/{email}", [apigw.HttpMethod.DELETE]),
 ]
 
 
@@ -57,17 +59,29 @@ class PlayDateStack(Stack):
             projection_type=dynamodb.ProjectionType.ALL,
         )
 
+        code = _lambda.Code.from_asset(str(SRC_DIR), exclude=["**/__pycache__", "*.pyc"])
         fn = _lambda.Function(
             self,
             "RouterFunction",
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="playdate.router.lambda_handler",
-            code=_lambda.Code.from_asset(str(SRC_DIR), exclude=["**/__pycache__", "*.pyc"]),
+            code=code,
             memory_size=256,
             timeout=Duration.seconds(10),
             environment={"TABLE_NAME": table.table_name},
         )
         table.grant_read_write_data(fn)
+        pre_sign_up_fn = _lambda.Function(
+            self,
+            "PreSignUpFunction",
+            runtime=_lambda.Runtime.PYTHON_3_13,
+            handler="playdate.presignup.lambda_handler",
+            code=code,
+            memory_size=256,
+            timeout=Duration.seconds(5),
+            environment={"TABLE_NAME": table.table_name},
+        )
+        table.grant_read_data(pre_sign_up_fn)
 
         api = apigw.HttpApi(
             self,
@@ -141,6 +155,7 @@ class PlayDateStack(Stack):
                 require_digits=False,
                 require_symbols=False,
             ),
+            lambda_triggers=cognito.UserPoolTriggers(pre_sign_up=pre_sign_up_fn),
             removal_policy=RemovalPolicy.DESTROY,
         )
         user_pool_domain = user_pool.add_domain(

@@ -166,3 +166,16 @@ def test_users_endpoints(api: ApiCall) -> None:
     assert api("GET", "/users/me", "newbie")[1]["level"] == "none"
     assert api("PUT", "/users/nobody/level", "admin", {"level": "lead"})[0] == 404
     assert api("PUT", "/users/newbie/level", "admin", {"level": "boss"})[0] == 400
+
+
+def test_invites_endpoints(api: ApiCall) -> None:
+    email = "pd34-invite-test@example.com"
+    status, invite = api("POST", "/invites", "admin", {"email": email})
+    assert status == 201 and invite["email"] == email
+    try:
+        assert api("POST", "/invites", "admin", {"email": email})[0] == 409
+        assert email in {i["email"] for i in api("GET", "/invites", "admin")[1]}
+        assert "PK" not in invite
+    finally:
+        assert api("DELETE", f"/invites/{email}", "admin")[0] == 204
+    assert email not in {i["email"] for i in api("GET", "/invites", "admin")[1]}

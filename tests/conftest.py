@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from typing import Any
 
 import pytest
+from botocore.exceptions import ClientError
 
 from playdate import repo
 
@@ -53,7 +54,7 @@ PAST = "2000-01-01T18:00:00Z"
 
 @pytest.fixture
 def db(monkeypatch: pytest.MonkeyPatch) -> Store:
-    store = {"users": {u["userId"]: copy.deepcopy(u) for u in USERS}, "events": {}}
+    store = {"users": {u["userId"]: copy.deepcopy(u) for u in USERS}, "events": {}, "invites": {}}
     by_id = {u["userId"]: u for u in USERS}
     store["events"]["e1"] = make_event("e1", FUTURE, [participant(by_id["lead"])])
     store["events"]["e2"] = make_event("e2", FUTURE2)
@@ -76,4 +77,20 @@ def db(monkeypatch: pytest.MonkeyPatch) -> Store:
         "list_upcoming_events",
         lambda: copy.deepcopy([e for e in store["events"].values() if e["startsAt"] >= repo.now_iso()]),
     )
+
+    def create_invite(invite: Store) -> None:
+        if invite["email"] in store["invites"]:
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "PutItem")
+        store["invites"][invite["email"]] = copy.deepcopy(invite)
+
+    monkeypatch.setattr(
+        repo, "get_invite", lambda email: copy.deepcopy(store["invites"].get(email))
+    )
+    monkeypatch.setattr(repo, "create_invite", create_invite)
+    monkeypatch.setattr(
+        repo,
+        "list_invites",
+        lambda: copy.deepcopy(sorted(store["invites"].values(), key=lambda i: i["email"])),
+    )
+    monkeypatch.setattr(repo, "delete_invite", lambda email: store["invites"].pop(email, None))
     return store
