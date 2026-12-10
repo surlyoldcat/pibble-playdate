@@ -167,10 +167,10 @@ function signedOutView() {
   who.hidden = true;
   view.innerHTML = `
     <h1>Welcome</h1>
-    <p>Sign in to see and sign up for play dates. New here? You need an invitation from an admin to create an account.</p>
+    <p>Sign in to see and sign up for play dates. If an admin invited you, use "I received an invitation" to create your account with the invited email address.</p>
     <div class="actions">
       <button id="sign-in">Sign in</button>
-      <button id="sign-up" class="secondary">Create account</button>
+      <button id="sign-up" class="secondary">I received an invitation</button>
     </div>`;
   view.querySelector("#sign-in").addEventListener("click", guard(() => login("login")));
   view.querySelector("#sign-up").addEventListener("click", guard(() => login("signup")));

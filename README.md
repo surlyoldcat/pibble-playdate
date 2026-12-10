@@ -28,7 +28,7 @@ The app is invitation-only. Phase 4 (epic PD-23) is in progress. The Cognito use
 
 **Sign-up flow**
 1. An admin adds an invite for the person's email in the app (PD-34, PD-37) and sends them the site URL by text or email. The app does not send email.
-2. The person opens the site and clicks "Create account", which goes to Cognito's hosted sign-up page. They enter their email and a password, and confirm with the code Cognito emails them.
+2. The person opens the site and clicks "I received an invitation", which goes to Cognito's hosted sign-up page. They enter their email and a password, and confirm with the code Cognito emails them.
 3. A pre sign-up Lambda trigger rejects any email that has no unused invite (PD-34).
 4. On their first API call, a profile is created with level `none`, and they are asked for a display name (PD-35, PD-36).
 5. Admins see them as pending and assign a level (`wrangler` or `lead`). Until then they can view events but not join them.
