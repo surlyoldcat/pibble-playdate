@@ -86,10 +86,21 @@ def local_call(
     return resp["statusCode"], json.loads(resp["body"]) if resp["body"] else None
 
 
+@pytest.fixture(scope="session")
+def remote_users() -> Iterator[CognitoUsers]:
+    users = CognitoUsers("pd-itest")
+    try:
+        for user_id, (name, level, is_admin) in USERS.items():
+            users.create(user_id, name, level, is_admin)
+        yield users
+    finally:
+        users.delete_all()
+
+
 @pytest.fixture
-def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApiCall]:
+def api(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iterator[ApiCall]:
     if API_URL:
-        yield from _remote_api()
+        yield from _remote_api(request.getfixturevalue("remote_users"))
         return
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
@@ -103,24 +114,18 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApiCall]:
     monkeypatch.setattr(repo, "_table", None)
 
 
-def _remote_api() -> Iterator[ApiCall]:
-    # Remote runs create throwaway Cognito users and profiles, and delete them and any events they create.
-    users = CognitoUsers("pd-itest")
+# Remote runs share throwaway Cognito users across tests, reset their profiles before each test,
+# and delete the events each test creates.
+def _remote_api(users: CognitoUsers) -> Iterator[ApiCall]:
+    users.reset_profiles()
     created = []
-    try:
-        for user_id, (name, level, is_admin) in USERS.items():
-            users.create(user_id, name, level, is_admin)
 
-        def call(
-            method: str, path: str, user: str | None = None, body: Any = None
-        ) -> tuple[int, Any]:
-            status, resp = users.call(API_URL, method, path, user, body)
-            if method == "POST" and path == "/events" and status == 201:
-                created.append(resp["id"])
-            return status, resp
+    def call(method: str, path: str, user: str | None = None, body: Any = None) -> tuple[int, Any]:
+        status, resp = users.call(API_URL, method, path, user, body)
+        if method == "POST" and path == "/events" and status == 201:
+            created.append(resp["id"])
+        return status, resp
 
-        yield call
-        for event_id in created:
-            call("DELETE", f"/events/{event_id}", "admin")
-    finally:
-        users.delete_all()
+    yield call
+    for event_id in created:
+        call("DELETE", f"/events/{event_id}", "admin")

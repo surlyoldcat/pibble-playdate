@@ -28,6 +28,7 @@ class TestUser:
     password: str
     sub: str
     tokens: dict[str, Any]
+    profile: dict[str, Any]
 
 
 # Throwaway Cognito users plus profiles in the deployed table, for tests against the real stack.
@@ -70,19 +71,22 @@ class CognitoUsers:
             "refreshToken": auth["RefreshToken"],
             "expiresAt": int((time.time() + auth["ExpiresIn"]) * 1000),
         }
-        repo.put_user(
-            {
-                "userId": sub,
-                "displayName": display_name,
-                "email": email,
-                "addedAt": repo.now_iso(),
-                "level": level,
-                "isAdmin": is_admin,
-            }
-        )
-        user = TestUser(key, email, password, sub, tokens)
+        profile = {
+            "userId": sub,
+            "displayName": display_name,
+            "email": email,
+            "addedAt": repo.now_iso(),
+            "level": level,
+            "isAdmin": is_admin,
+        }
+        repo.put_user(profile)
+        user = TestUser(key, email, password, sub, tokens, profile)
         self.users[key] = user
         return user
+
+    def reset_profiles(self) -> None:
+        for user in self.users.values():
+            repo.put_user(user.profile)
 
     def delete_all(self) -> None:
         for user in self.users.values():
