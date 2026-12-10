@@ -96,13 +96,27 @@ Vanilla HTML/CSS/JS (ES modules, no build step) in `web/`. Hash-based routing. A
 - build and deploy site to S3
 - test UI
 
-
 ### Phase 4- Auth
-- TBD: Cognito or other?
+
+- Create Cognito user pool
+
+- Set up Cognito socials OIDP link (Google, Facebook)
+
+- Create login UI
+
+- Create registration UI
+
+- Apply Cognito auth to API
+
+- Test vanilla Cognito user creation and login
+
+- Test social login
+
+  
 
 
 ### Phase 5- Email Notification
-TBD
+TBD, have to set up SES first.
 
 ### Phase 5- Admin
 TBD
