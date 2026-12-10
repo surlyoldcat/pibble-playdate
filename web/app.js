@@ -53,8 +53,12 @@ function status(e) {
   return `<span class="badge warn">${missing.join(", ")}</span>`;
 }
 
-async function listView() {
+// Each navigation bumps routeSeq; a view whose data arrives after a newer navigation doesn't render.
+let routeSeq = 0;
+
+async function listView(seq = routeSeq) {
   const events = await api.listEvents();
+  if (seq !== routeSeq) return;
   view.innerHTML = `
     <h1>Upcoming Play Dates</h1>
     ${me.level === "none" && !me.isAdmin ? `<p class="note">Welcome! An admin needs to approve your account before you can sign up for events.</p>` : ""}
@@ -68,8 +72,9 @@ async function listView() {
       </a>`).join("") || "<p>No events yet.</p>"}`;
 }
 
-async function detailView(id) {
+async function detailView(id, seq = routeSeq) {
   const e = await api.getEvent(id);
+  if (seq !== routeSeq) return;
   if (!e) { view.innerHTML = "<p>Event not found.</p>"; return; }
   const joined = e.participants.some((p) => p.userId === me.userId);
 
@@ -101,9 +106,10 @@ async function detailView(id) {
   }));
 }
 
-async function usersView() {
+async function usersView(seq = routeSeq) {
   if (!me.isAdmin) { view.innerHTML = "<p>Only admins can manage levels.</p>"; return; }
   users = byId(await api.listUsers());
+  if (seq !== routeSeq) return;
   view.innerHTML = `
     <p><a href="#/">&larr; All events</a></p>
     <h1>Manage levels</h1>
@@ -123,9 +129,10 @@ async function usersView() {
     })));
 }
 
-async function formView(id) {
+async function formView(id, seq = routeSeq) {
   if (!me.isAdmin) { view.innerHTML = "<p>Only admins can create or edit events.</p>"; return; }
   const e = id ? await api.getEvent(id) : { title: "", location: "", notes: "", startsAt: new Date(Date.now() + 7 * 86400000).toISOString() };
+  if (seq !== routeSeq) return;
   if (!e) { view.innerHTML = "<p>Event not found.</p>"; return; }
   view.innerHTML = `
     <p><a href="#/">&larr; All events</a></p>
@@ -147,6 +154,7 @@ async function formView(id) {
 }
 
 const route = guard(async () => {
+  routeSeq++;
   const [, page, id] = location.hash.split("/");
   if (page === "event") return detailView(id);
   if (page === "new") return formView();
@@ -159,10 +167,10 @@ function signedOutView() {
   who.hidden = true;
   view.innerHTML = `
     <h1>Welcome</h1>
-    <p>Sign in to see and sign up for play dates. New here? You need an invitation from an admin to create an account.</p>
+    <p>Sign in to see and sign up for play dates. If an admin invited you, use "I received an invitation" to create your account with the invited email address.</p>
     <div class="actions">
       <button id="sign-in">Sign in</button>
-      <button id="sign-up" class="secondary">Create account</button>
+      <button id="sign-up" class="secondary">I received an invitation</button>
     </div>`;
   view.querySelector("#sign-in").addEventListener("click", guard(() => login("login")));
   view.querySelector("#sign-up").addEventListener("click", guard(() => login("signup")));

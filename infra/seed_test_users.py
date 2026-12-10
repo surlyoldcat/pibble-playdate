@@ -1,9 +1,9 @@
 import argparse
 import os
-from datetime import UTC, datetime
 
 import boto3
-from botocore.exceptions import ClientError
+
+from seeding import create_user, find_user_sub, profile_item, stack_output
 
 TEST_USERS = [
     ("alex", "Alex Rivera", "lead"),
@@ -15,32 +15,27 @@ TEST_USERS = [
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed PlayDate test users (existing users are left alone).")
+    parser = argparse.ArgumentParser(
+        description="Seed PlayDate demo users (Cognito + profile) for trying out the UI. "
+        "Existing users are left alone. Sign in as pd-demo-<name>@example.com."
+    )
     parser.add_argument("--table", default=os.environ.get("TABLE_NAME", "playdate"))
+    parser.add_argument("--user-pool-id", default=os.environ.get("USER_POOL_ID"))
+    parser.add_argument("--password", default=os.environ.get("PLAYDATE_DEMO_PASSWORD"))
     args = parser.parse_args()
+    if not args.password:
+        parser.error("set PLAYDATE_DEMO_PASSWORD (e.g. in .env) or pass --password")
 
+    pool_id = args.user_pool_id or stack_output("UserPoolId")
     table = boto3.resource("dynamodb").Table(args.table)
-    added_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    for user_id, display_name, level in TEST_USERS:
-        item = {
-            "PK": f"USER#{user_id}",
-            "SK": "PROFILE",
-            "GSI1PK": "USERS",
-            "GSI1SK": f"{display_name}#{user_id}",
-            "userId": user_id,
-            "displayName": display_name,
-            "email": f"{user_id}@example.com",
-            "addedAt": added_at,
-            "level": level,
-            "isAdmin": False,
-        }
-        try:
-            table.put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
-            print(f"Added {user_id} ({level})")
-        except ClientError as e:
-            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
-                raise
-            print(f"Skipped {user_id} (already exists)")
+    for name, display_name, level in TEST_USERS:
+        email = f"pd-demo-{name}@example.com"
+        if find_user_sub(pool_id, email):
+            print(f"Skipped {email} (already exists)")
+            continue
+        sub = create_user(pool_id, email, send_invite=False, password=args.password)
+        table.put_item(Item=profile_item(sub, display_name, email, level, False))
+        print(f"Added {email} ({level})")
 
 
 if __name__ == "__main__":

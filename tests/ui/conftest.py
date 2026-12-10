@@ -1,7 +1,5 @@
-import json
 import os
 import re
-import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Callable, Iterator
@@ -10,6 +8,8 @@ from typing import Any
 
 import pytest
 from playwright.sync_api import Browser, Page, Playwright, sync_playwright
+
+from tests.cognito_users import CognitoUsers
 
 SITE_URL = os.environ.get("PLAYDATE_SITE_URL", "").rstrip("/")
 
@@ -26,21 +26,31 @@ def api_url() -> str:
         return re.search(r'"(https://[^"]+)"', resp.read().decode()).group(1)
 
 
+UI_USERS = {
+    "admin": ("Ada Admin", "lead", True),
+    "alex": ("Alex Rivera", "lead", False),
+    "priya": ("Priya Patel", "lead", False),
+    "sam": ("Sam Chen", "wrangler", False),
+    "jordan": ("Jordan Lee", "wrangler", False),
+    "casey": ("Casey Brooks", "none", False),
+}
+
+
 @pytest.fixture(scope="session")
-def api(api_url: str) -> ApiCall:
+def users() -> Iterator[CognitoUsers]:
+    users = CognitoUsers("pd-uitest")
+    try:
+        for key, (name, level, is_admin) in UI_USERS.items():
+            users.create(key, name, level, is_admin)
+        yield users
+    finally:
+        users.delete_all()
+
+
+@pytest.fixture(scope="session")
+def api(api_url: str, users: CognitoUsers) -> ApiCall:
     def call(method: str, path: str, user: str = "admin", body: Any = None) -> tuple[int, Any]:
-        req = urllib.request.Request(
-            api_url + path,
-            method=method,
-            data=json.dumps(body).encode() if body is not None else None,
-            headers={"Content-Type": "application/json", "X-User-Id": user},
-        )
-        try:
-            with urllib.request.urlopen(req) as resp:
-                status, raw = resp.status, resp.read()
-        except urllib.error.HTTPError as e:
-            status, raw = e.code, e.read()
-        return status, json.loads(raw) if raw else None
+        return users.call(api_url, method, path, user, body)
 
     return call
 
@@ -59,7 +69,7 @@ def browser(playwright_instance: Playwright) -> Iterator[Browser]:
 
 
 @pytest.fixture
-def page(browser: Browser) -> Iterator[Page]:
+def signed_out_page(browser: Browser) -> Iterator[Page]:
     context = browser.new_context()
     page = context.new_page()
     page.on("dialog", lambda dialog: dialog.accept())
@@ -67,6 +77,12 @@ def page(browser: Browser) -> Iterator[Page]:
     page.wait_for_selector("#view h1")
     yield page
     context.close()
+
+
+@pytest.fixture
+def page(signed_out_page: Page, users: CognitoUsers) -> Page:
+    act_as(signed_out_page, users, "admin")
+    return signed_out_page
 
 
 @pytest.fixture
@@ -89,7 +105,11 @@ def make_event(api: ApiCall) -> Iterator[Callable[..., dict[str, Any]]]:
         api("DELETE", f"/events/{event_id}", "admin")
 
 
-def act_as(page: Page, user_id: str) -> None:
+# Signs in by storing the user's tokens where web/auth.js keeps them.
+def act_as(page: Page, users: CognitoUsers, key: str) -> None:
+    page.evaluate(
+        "t => localStorage.setItem('playdate.tokens', JSON.stringify(t))", users.users[key].tokens
+    )
     with page.expect_response(lambda r: r.url.endswith("/users/me")):
-        page.select_option("#user-select", user_id)
-    page.wait_for_timeout(250)
+        page.reload()
+    page.wait_for_selector("#who-name:visible")
