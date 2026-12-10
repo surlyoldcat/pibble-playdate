@@ -6,9 +6,12 @@ from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_lambda as _lambda
+from aws_cdk import aws_s3 as s3
+from aws_cdk import aws_s3_deployment as s3deploy
 from constructs import Construct
 
 SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 ROUTES = [
     ("/events", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
@@ -84,5 +87,25 @@ class PlayDateStack(Stack):
         for path, methods in ROUTES:
             api.add_routes(path=path, methods=methods, integration=integration)
 
+        site_bucket = s3.Bucket(
+            self,
+            "SiteBucket",
+            website_index_document="index.html",
+            public_read_access=True,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ACLS_ONLY,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+        )
+        s3deploy.BucketDeployment(
+            self,
+            "SiteDeployment",
+            destination_bucket=site_bucket,
+            sources=[
+                s3deploy.Source.asset(str(WEB_DIR), exclude=["config.js"]),
+                s3deploy.Source.data("config.js", f'export const API_URL = "{api.api_endpoint}";\n'),
+            ],
+        )
+
         CfnOutput(self, "ApiUrl", value=api.api_endpoint)
+        CfnOutput(self, "WebsiteUrl", value=site_bucket.bucket_website_url)
         CfnOutput(self, "TableName", value=table.table_name)
