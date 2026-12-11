@@ -36,3 +36,4 @@ ul.people li { display: flex; justify-content: space-between; align-items: cente
 .badge.pending { background: var(--bg2); }
 ul.people li.pending { background: #fff4e5; padding-left: .5rem; padding-right: .5rem; }
 code { background: #f3f3f3; padding: .1rem .3rem; border-radius: .2rem; word-break: break-all; }
+footer { max-width: 40rem; margin: 2rem auto 1rem; padding: 0 1rem; font-size: .85rem; text-align: center; opacity: .75; }

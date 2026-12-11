@@ -226,3 +226,4 @@ __marimo__/
 # CDK
 infra/cdk.out/
 .claude/
+web/config.js
