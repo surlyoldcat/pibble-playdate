@@ -13,8 +13,7 @@ const saveTokens = (t) => localStorage.setItem(TOKENS_KEY, JSON.stringify(t));
 export const clearTokens = () => localStorage.removeItem(TOKENS_KEY);
 export const isSignedIn = () => loadTokens() !== null;
 
-// page is "login" or "signup" (Cognito hosted UI endpoints)
-export async function login(page = "login") {
+export async function login() {
   const verifier = randomString();
   const state = randomString();
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -28,7 +27,7 @@ export async function login(page = "login") {
     code_challenge: challenge,
     state,
   });
-  location.assign(`${COGNITO_DOMAIN}/${page}?${params}`);
+  location.assign(`${COGNITO_DOMAIN}/login?${params}`);
 }
 
 export function logout() {

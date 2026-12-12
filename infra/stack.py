@@ -29,11 +29,9 @@ ROUTES = [
         "/events/{eventId}/participants/me",
         [apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE],
     ),
-    ("/users", [apigw.HttpMethod.GET]),
+    ("/users", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
     ("/users/me", [apigw.HttpMethod.GET, apigw.HttpMethod.PUT]),
     ("/users/{userId}/level", [apigw.HttpMethod.PUT]),
-    ("/invites", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
-    ("/invites/{email}", [apigw.HttpMethod.DELETE]),
 ]
 
 
@@ -72,17 +70,6 @@ class PlayDateStack(Stack):
             environment={"TABLE_NAME": table.table_name},
         )
         table.grant_read_write_data(fn)
-        pre_sign_up_fn = _lambda.Function(
-            self,
-            "PreSignUpFunction",
-            runtime=_lambda.Runtime.PYTHON_3_13,
-            handler="playdate.presignup.lambda_handler",
-            code=code,
-            memory_size=256,
-            timeout=Duration.seconds(5),
-            environment={"TABLE_NAME": table.table_name},
-        )
-        table.grant_read_data(pre_sign_up_fn)
 
         site_bucket = s3.Bucket(
             self,
@@ -109,7 +96,7 @@ class PlayDateStack(Stack):
             "UserPool",
             user_pool_name="playdate",
             feature_plan=cognito.FeaturePlan.LITE,
-            self_sign_up_enabled=True,
+            self_sign_up_enabled=False,
             sign_in_aliases=cognito.SignInAliases(email=True),
             sign_in_case_sensitive=False,
             auto_verify=cognito.AutoVerifiedAttrs(email=True),
@@ -126,12 +113,13 @@ class PlayDateStack(Stack):
                 email_body=(
                     f"You have been added to VBAS Doggo Playgroup Thingy. Sign in at {site_url} "
                     "with username {username} and temporary password {####}. "
-                    "You will be asked to choose a new password."
+                    "You will be asked to choose a new password. The temporary password expires in 7 days."
                 ),
             ),
-            lambda_triggers=cognito.UserPoolTriggers(pre_sign_up=pre_sign_up_fn),
             removal_policy=RemovalPolicy.DESTROY,
         )
+        fn.add_environment("USER_POOL_ID", user_pool.user_pool_id)
+        user_pool.grant(fn, "cognito-idp:AdminCreateUser")
         user_pool_domain = user_pool.add_domain(
             "UserPoolDomain",
             cognito_domain=cognito.CognitoDomainOptions(domain_prefix=COGNITO_DOMAIN_PREFIX),

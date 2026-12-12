@@ -134,6 +134,39 @@ def test_users_me_and_list(db: Store) -> None:
     assert status == 200 and len(users) == 4
 
 
+NEW_USER = {"email": "  Pat@Example.COM ", "displayName": " Pat ", "level": "wrangler"}
+
+
+def test_create_user(db: Store) -> None:
+    status, user = call("POST", "/users", "admin", NEW_USER)
+    assert status == 201
+    assert user["userId"] == "sub-pat@example.com" and user["email"] == "pat@example.com"
+    assert user["displayName"] == "Pat" and user["level"] == "wrangler" and user["isAdmin"] is False
+    assert db["users"][user["userId"]] == user
+    status, body = call("POST", "/users", "admin", NEW_USER)
+    assert status == 409 and "already exists" in body["message"]
+
+
+def test_create_user_admin_only(db: Store) -> None:
+    assert call("POST", "/users", "lead", NEW_USER)[0] == 403
+
+
+def test_create_user_validation(db: Store) -> None:
+    bad = [
+        {},
+        ["x"],
+        {**NEW_USER, "extra": 1},
+        {**NEW_USER, "email": "nope"},
+        {**NEW_USER, "email": 5},
+        {**NEW_USER, "displayName": "  "},
+        {**NEW_USER, "displayName": "x" * 51},
+        {**NEW_USER, "level": "boss"},
+    ]
+    for body in bad:
+        assert call("POST", "/users", "admin", body)[0] == 400, body
+    assert len(db["users"]) == 4
+
+
 def test_set_level_updates_upcoming_not_past(db: Store) -> None:
     status, user = call("PUT", "/users/wrangler/level", "admin", {"level": "lead"})
     assert status == 200 and user["level"] == "lead" and db["users"]["wrangler"]["level"] == "lead"

@@ -204,24 +204,50 @@ def test_level_none_sees_pending_banner(page: Page, users: CognitoUsers) -> None
     expect(page.locator("#view")).to_contain_text("An admin needs to approve your account")
 
 
-def test_admin_invites(page: Page, api: ApiCall) -> None:
-    email = f"pd-uitest-invite-{uuid.uuid4().hex[:8]}@example.com"
-    try:
-        page.goto(f"{SITE_URL}/#/invites")
-        expect(page.locator("#site-url")).to_have_text(f"{SITE_URL}/")
-        page.fill("input[name=email]", email.upper())
-        page.click("#invite-form button[type=submit]")
-        row = page.locator("ul.people li", has_text=email)
-        expect(row).to_contain_text("Pending")
+# POST /users is mocked so no real Cognito accounts or invitation emails are created.
+def test_admin_add_users(page: Page) -> None:
+    posted = []
 
-        page.fill("input[name=email]", email)
-        page.click("#invite-form button[type=submit]")
-        expect(page.locator("#error")).to_contain_text("Invite already exists")
+    def fake_create(route: Route) -> None:
+        if route.request.method != "POST":
+            route.continue_()
+            return
+        body = route.request.post_data_json
+        posted.append(body)
+        taken = body["email"] == "taken@example.com"
+        route.fulfill(
+            status=409 if taken else 201,
+            content_type="application/json",
+            headers={"access-control-allow-origin": "*"},
+            body=json.dumps({"message": "A user with email taken@example.com already exists"} if taken else body),
+        )
 
-        row.locator("[data-delete]").click()
-        expect(page.locator("ul.people li", has_text=email)).to_have_count(0)
-    finally:
-        api("DELETE", f"/invites/{email}")
+    page.route("**/users", fake_create)
+    page.goto(f"{SITE_URL}/#/users")
+    page.click("a[href='#/add-users']")
+    page.click("#add-row")
+    rows = page.locator(".new-user")
+    for row, (email, name) in zip(
+        (rows.nth(0), rows.nth(1)), [("new@example.com", "New Person"), ("taken@example.com", "Dup")]
+    ):
+        row.locator("[name=email]").fill(email)
+        row.locator("[name=displayName]").fill(name)
+    rows.nth(0).locator("[name=level]").select_option("lead")
+    page.click("#add-users button[type=submit]")
+
+    expect(rows).to_have_count(1)
+    expect(rows.locator(".row-error")).to_contain_text("already exists")
+    assert posted[0] == {"email": "new@example.com", "displayName": "New Person", "level": "lead"}
+    assert posted[1]["level"] == "wrangler"
+
+    rows.locator("[name=email]").fill("other@example.com")
+    page.click("#add-users button[type=submit]")
+    expect(page.locator("#view h1")).to_have_text("Users")
+
+
+def test_signed_out_view_has_no_sign_up(signed_out_page: Page) -> None:
+    expect(signed_out_page.locator("#sign-in")).to_be_visible()
+    expect(signed_out_page.locator("#sign-up")).to_have_count(0)
 
 
 def test_users_view_highlights_pending(page: Page) -> None:

@@ -9,7 +9,7 @@
 - AWS CDK for defining and deploying infra
 - Frontend: vanilla HTML/CSS/JS (no framework, no build step) in `web/`; API calls isolated in `web/api.js`
 - Email notifications: Requires investigation
-- User auth: AWS Cognito with social sign-in (GitHub, Google, Meta)
+- User auth: AWS Cognito email + password; admins create accounts (no social sign-in, no self sign-up)
 - API will require authentication
 
 ## Configuration

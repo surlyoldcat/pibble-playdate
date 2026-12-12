@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from playdate.auth import get_caller
-from playdate.handlers import events, invites, participants, users
+from playdate.handlers import events, participants, users
 from playdate.responses import error
 from playdate.types import Item, Response
 
@@ -17,12 +17,10 @@ ROUTES = [
     ("PUT", "/events/{eventId}/participants/me", participants.join),
     ("DELETE", "/events/{eventId}/participants/me", participants.leave),
     ("GET", "/users", users.list_users),
+    ("POST", "/users", users.create_user),
     ("GET", "/users/me", users.get_me),
     ("PUT", "/users/me", users.update_me),
     ("PUT", "/users/{userId}/level", users.set_user_level),
-    ("GET", "/invites", invites.list_invites),
-    ("POST", "/invites", invites.create_invite),
-    ("DELETE", "/invites/{email}", invites.delete_invite),
 ]
 
 COMPILED = [

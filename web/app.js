@@ -62,7 +62,7 @@ async function listView(seq = routeSeq) {
   view.innerHTML = `
     <h1>Upcoming Play Dates</h1>
     ${me.level === "none" && !me.isAdmin ? `<p class="note">Welcome! An admin needs to approve your account before you can sign up for events.</p>` : ""}
-    ${me.isAdmin ? `<p><a class="btn" href="#/new">+ New event</a> <a class="btn secondary" href="#/users">Users</a> <a class="btn secondary" href="#/invites">Invites</a></p>` : ""}
+    ${me.isAdmin ? `<p><a class="btn" href="#/new">+ New event</a> <a class="btn secondary" href="#/users">Users</a></p>` : ""}
     ${events.map((e) => `
       <a class="card" href="#/event/${e.id}">
         <h2>${esc(e.title)}</h2>
@@ -107,7 +107,6 @@ async function detailView(id, seq = routeSeq) {
 }
 
 const isPending = (u) => u.level === "none" && !u.isAdmin;
-const day = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium" }).format(new Date(iso));
 
 async function usersView(seq = routeSeq) {
   if (!me.isAdmin) { view.innerHTML = "<p>Only admins can manage users.</p>"; return; }
@@ -118,6 +117,7 @@ async function usersView(seq = routeSeq) {
   view.innerHTML = `
     <p><a href="#/">&larr; All events</a></p>
     <h1>Users</h1>
+    <p><a class="btn" href="#/add-users">+ Add users</a></p>
     ${pending ? `<p class="note">${pending} new ${pending === 1 ? "user is" : "users are"} waiting for a level. Set "wrangler" or "lead" to let them sign up for events.</p>` : ""}
     <ul class="people">
       ${list.map((u) => `
@@ -137,44 +137,47 @@ async function usersView(seq = routeSeq) {
     })));
 }
 
-async function invitesView(seq = routeSeq) {
-  if (!me.isAdmin) { view.innerHTML = "<p>Only admins can manage invites.</p>"; return; }
-  const invites = await api.listInvites();
-  if (seq !== routeSeq) return;
-  invites.sort((a, b) => !!a.usedAt - !!b.usedAt || a.email.localeCompare(b.email));
-  const siteUrl = location.origin + "/";
+const LEVELS = ["none", "wrangler", "lead"];
+const newUserRow = () => `
+  <fieldset class="new-user">
+    <label>Email <input name="email" type="email" required autocomplete="off"></label>
+    <label>Display name <input name="displayName" required maxlength="50" autocomplete="off"></label>
+    <label>Level <select name="level">${LEVELS.map((l) => `<option${l === "wrangler" ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+    <p class="row-error" hidden></p>
+  </fieldset>`;
+
+function addUsersView() {
+  if (!me.isAdmin) { view.innerHTML = "<p>Only admins can add users.</p>"; return; }
   view.innerHTML = `
-    <p><a href="#/">&larr; All events</a></p>
-    <h1>Invites</h1>
-    <form id="invite-form">
-      <label>Email address <input name="email" type="email" required autocomplete="off"></label>
-      <button type="submit">Add invite</button>
-    </form>
-    <p class="note">After adding an invite, send the person this link and tell them to choose
-      "I received an invitation" and sign up with the invited email address:<br>
-      <code id="site-url">${esc(siteUrl)}</code> <button id="copy-url" class="secondary small" type="button">Copy</button></p>
-    <ul class="people">
-      ${invites.map((i) => `
-        <li><span>${esc(i.email)}<br><span class="muted">Invited ${day(i.invitedAt)}${i.usedAt ? ` · signed up ${day(i.usedAt)}` : ""}</span></span>
-          ${i.usedAt ? `<span class="badge ok">Used</span>`
-            : `<span><span class="badge pending">Pending</span> <button class="danger small" data-delete="${esc(i.email)}">Delete</button></span>`}
-        </li>`).join("") || "<li>No invites yet.</li>"}
-    </ul>`;
-  view.querySelector("#invite-form").addEventListener("submit", guard(async (ev) => {
+    <p><a href="#/users">&larr; Users</a></p>
+    <h1>Add users</h1>
+    <p class="note">Each person gets an email from Cognito with a link to this site and a temporary password.
+      They choose a new password the first time they sign in.</p>
+    <form id="add-users">
+      <div id="rows">${newUserRow()}</div>
+      <div class="actions">
+        <button id="add-row" type="button" class="secondary">+ Another person</button>
+        <button type="submit">Create accounts</button>
+      </div>
+    </form>`;
+  const rows = view.querySelector("#rows");
+  view.querySelector("#add-row").addEventListener("click", () => rows.insertAdjacentHTML("beforeend", newUserRow()));
+  view.querySelector("#add-users").addEventListener("submit", guard(async (ev) => {
     ev.preventDefault();
-    await api.createInvite(new FormData(ev.target).get("email"));
-    await invitesView(seq);
+    for (const row of [...rows.querySelectorAll(".new-user")]) {
+      const value = (name) => row.querySelector(`[name=${name}]`).value;
+      const rowError = row.querySelector(".row-error");
+      try {
+        await api.createUser({ email: value("email"), displayName: value("displayName"), level: value("level") });
+        row.remove();
+      } catch (err) {
+        if (err.status === 401) throw err;
+        rowError.textContent = err.message;
+        rowError.hidden = false;
+      }
+    }
+    if (!rows.children.length) location.hash = "#/users";
   }));
-  view.querySelector("#copy-url").addEventListener("click", guard(async (ev) => {
-    await navigator.clipboard.writeText(siteUrl);
-    ev.target.textContent = "Copied";
-  }));
-  view.querySelectorAll("[data-delete]").forEach((btn) =>
-    btn.addEventListener("click", guard(async () => {
-      if (!confirm(`Delete the invite for ${btn.dataset.delete}?`)) return;
-      await api.deleteInvite(btn.dataset.delete);
-      await invitesView(seq);
-    })));
 }
 
 async function formView(id, seq = routeSeq) {
@@ -208,7 +211,7 @@ const route = guard(async () => {
   if (page === "new") return formView();
   if (page === "edit") return formView(id);
   if (page === "users") return usersView();
-  if (page === "invites") return invitesView();
+  if (page === "add-users") return addUsersView();
   return listView();
 });
 
@@ -216,13 +219,11 @@ function signedOutView() {
   who.hidden = true;
   view.innerHTML = `
     <h1>Welcome</h1>
-    <p>Sign in to see and sign up for play dates. If an admin invited you, use "I received an invitation" to create your account with the invited email address.</p>
+    <p>Sign in to see and sign up for play dates. If an admin added you, sign in with the temporary password from your email.</p>
     <div class="actions">
       <button id="sign-in">Sign in</button>
-      <button id="sign-up" class="secondary">I received an invitation</button>
     </div>`;
-  view.querySelector("#sign-in").addEventListener("click", guard(() => login("login")));
-  view.querySelector("#sign-up").addEventListener("click", guard(() => login("signup")));
+  view.querySelector("#sign-in").addEventListener("click", guard(() => login()));
 }
 
 function displayNameView() {
