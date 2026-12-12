@@ -99,8 +99,17 @@ async function detailView(id, seq = routeSeq) {
     ${me.isAdmin ? `<div class="actions"><a class="btn secondary" href="#/edit/${e.id}">Edit</a><button class="danger" id="delete">Delete event</button></div>` : ""}`;
 
   const on = (sel, fn) => view.querySelector(sel)?.addEventListener("click", fn);
-  on("#signup", guard(async () => { await api.join(id); await detailView(id, seq); }));
-  on("#leave", guard(async () => { await api.leave(id); await detailView(id, seq); }));
+  const when = show(e.startsAt);
+  on("#signup", guard(async () => {
+    if (!confirm(`Sign up for "${e.title}" on ${when}?`)) return;
+    await api.join(id);
+    await detailView(id, seq);
+  }));
+  on("#leave", guard(async () => {
+    if (!confirm(`Remove yourself from "${e.title}" on ${when}?`)) return;
+    await api.leave(id);
+    await detailView(id, seq);
+  }));
   on("#delete", guard(async () => {
     if (confirm("Delete this event?")) { await api.deleteEvent(id); location.hash = "#/"; }
   }));
