@@ -1,7 +1,9 @@
 import json
 import uuid
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from playwright.sync_api import Browser, Dialog, Page, Route, expect
@@ -131,6 +133,8 @@ def test_admin_create_edit_delete(users: CognitoUsers, page: Page, api: ApiCall)
     act_as(page, users, "admin")
     try:
         page.goto(f"{SITE_URL}/#/new")
+        default_day = (datetime.now(ZoneInfo("America/Los_Angeles")) + timedelta(days=3)).date()
+        expect(page.locator("input[name=when]")).to_have_value(f"{default_day.isoformat()}T10:00")
         page.fill("input[name=title]", title)
         page.fill("input[name=when]", "2999-03-15T10:30")
         location = page.locator("input[name=location]")

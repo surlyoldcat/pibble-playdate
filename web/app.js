@@ -190,9 +190,15 @@ function addUsersView() {
   }));
 }
 
+// New events default to 10:00 AM Pacific, 3 days from today
+function defaultStartsAt() {
+  const day = utcIsoToPtLocal(new Date(Date.now() + 3 * 86400000).toISOString()).slice(0, 10);
+  return ptToUtcIso(`${day}T10:00`);
+}
+
 async function formView(id, seq = routeSeq) {
   if (!me.isAdmin) { view.innerHTML = "<p>Only admins can create or edit events.</p>"; return; }
-  const e = id ? await api.getEvent(id) : { title: "", notes: "", startsAt: new Date(Date.now() + 7 * 86400000).toISOString() };
+  const e = id ? await api.getEvent(id) : { title: "", notes: "", startsAt: defaultStartsAt() };
   if (seq !== routeSeq) return;
   if (!e) { view.innerHTML = "<p>Event not found.</p>"; return; }
   view.innerHTML = `
