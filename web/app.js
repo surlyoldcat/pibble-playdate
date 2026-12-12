@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { handleRedirect, isSignedIn, login, logout } from "./auth.js";
 
 const MIN_PARTICIPANTS = 3;
+const LOCATION = "BAS"; // the only location for now
 const view = document.getElementById("view");
 const who = document.getElementById("who");
 const errorBox = document.getElementById("error");
@@ -191,7 +192,7 @@ function addUsersView() {
 
 async function formView(id, seq = routeSeq) {
   if (!me.isAdmin) { view.innerHTML = "<p>Only admins can create or edit events.</p>"; return; }
-  const e = id ? await api.getEvent(id) : { title: "", location: "", notes: "", startsAt: new Date(Date.now() + 7 * 86400000).toISOString() };
+  const e = id ? await api.getEvent(id) : { title: "", notes: "", startsAt: new Date(Date.now() + 7 * 86400000).toISOString() };
   if (seq !== routeSeq) return;
   if (!e) { view.innerHTML = "<p>Event not found.</p>"; return; }
   view.innerHTML = `
@@ -200,7 +201,7 @@ async function formView(id, seq = routeSeq) {
     <form>
       <label>Title <input name="title" required value="${esc(e.title)}"></label>
       <label>Date &amp; time (Pacific) <input name="when" type="datetime-local" required value="${utcIsoToPtLocal(e.startsAt)}"></label>
-      <label>Location <input name="location" required value="${esc(e.location)}"></label>
+      <label>Location <input name="location" readonly value="${LOCATION}"></label>
       <label>Notes <textarea name="notes" rows="3">${esc(e.notes)}</textarea></label>
       <button type="submit">Save</button>
     </form>`;
