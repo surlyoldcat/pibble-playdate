@@ -12,6 +12,7 @@ Run from `infra/`:
 uv sync
 uv run pytest                 # template tests
 cdk synth                     # no AWS access needed
+set -a; . ../.env; set +a     # SMTP_USER / SMTP_FROM are required for synth/deploy
 cdk deploy                    # needs AWS credentials; first time: cdk bootstrap
 uv run python seed_admin.py --email me@example.com --display-name "Name" --level lead   # after deploy
 ```

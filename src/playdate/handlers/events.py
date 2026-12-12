@@ -59,6 +59,7 @@ def create_event(caller: Item, params: dict[str, str], body: Any) -> Response:
         "id": uuid.uuid4().hex,
         "startsAt": parse_starts_at(body["startsAt"]),
         "participants": [],
+        "createdBy": caller["userId"],
     }
     event["status"] = compute_status(event["participants"])
     try:

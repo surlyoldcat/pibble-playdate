@@ -8,7 +8,7 @@
 - AWS Serverless stack: API Gateway, Lambda, DynamoDB
 - AWS CDK for defining and deploying infra
 - Frontend: vanilla HTML/CSS/JS (no framework, no build step) in `web/`; API calls isolated in `web/api.js`
-- Email notifications: Requires investigation
+- Email notifications: DynamoDB Streams → notifier Lambda → mailbox.org SMTP (password in SSM `/playdate/smtp-password`)
 - User auth: AWS Cognito email + password; admins create accounts (no social sign-in, no self sign-up)
 - API will require authentication
 
@@ -45,4 +45,4 @@ This project will require tooling to talk to
 
 ## TODO
 1. Check costs of using Cognito- there are < 10 users
-1. Email notifications- the options I can think of are AWS SES, using my personal email (mailbox.org) from Lambda, or an offline process that I can invoke locally.
+1. ~~Email notifications~~ decided: mailbox.org SMTP from a Streams-triggered Lambda (PD-43, PD-45).
