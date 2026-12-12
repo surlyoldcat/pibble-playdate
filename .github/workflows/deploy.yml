@@ -1,0 +1,69 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SMTP_USER: ${{ vars.SMTP_USER }}
+      SMTP_FROM: ${{ vars.SMTP_FROM }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install CDK CLI
+        run: npm install -g aws-cdk@2
+
+      - name: Lint and unit tests
+        run: |
+          uv sync --locked
+          uv run ruff check .
+          uv run pytest tests --ignore=tests/ui
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy
+        working-directory: infra
+        run: |
+          uv sync --locked
+          cdk deploy PlayDateStack --require-approval never
+
+      - name: Read stack outputs
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name PlayDateStack \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          echo "PLAYDATE_API_URL=$(output ApiUrl)" >> "$GITHUB_ENV"
+          echo "PLAYDATE_SITE_URL=$(output WebsiteUrl)" >> "$GITHUB_ENV"
+
+      - name: Remote integration tests
+        run: uv run pytest tests/integration
+
+      - name: UI tests
+        run: |
+          uv run playwright install --with-deps chromium
+          uv run pytest tests/ui

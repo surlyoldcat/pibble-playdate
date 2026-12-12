@@ -1,4 +1,5 @@
 import sys
+
 import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
