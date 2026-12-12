@@ -32,6 +32,4 @@ def create_profile(user_id: str, email: str) -> Item:
         "isAdmin": False,
     }
     repo.put_user(user)
-    if email:
-        repo.mark_invite_used(email)
     return user

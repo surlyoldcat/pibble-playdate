@@ -8,7 +8,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from playdate import repo
+from playdate import cognito, repo
 from playdate.router import lambda_handler
 from tests.cognito_users import CognitoUsers
 from tests.conftest import claims_context
@@ -107,11 +107,17 @@ def api(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iter
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-west-2")
     monkeypatch.setenv("TABLE_NAME", "playdate")
     monkeypatch.setattr(repo, "_table", None)
+    monkeypatch.setattr(cognito, "_client", None)
     with mock_aws():
         create_table()
+        pool = boto3.client("cognito-idp").create_user_pool(
+            PoolName="playdate", UsernameAttributes=["email"]
+        )
+        monkeypatch.setenv("USER_POOL_ID", pool["UserPool"]["Id"])
         seed_users()
         yield local_call
     monkeypatch.setattr(repo, "_table", None)
+    monkeypatch.setattr(cognito, "_client", None)
 
 
 # Remote runs share throwaway Cognito users across tests, reset their profiles before each test,

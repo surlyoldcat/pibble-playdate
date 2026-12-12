@@ -3,9 +3,8 @@ from collections.abc import Iterable
 from typing import Any
 
 import pytest
-from botocore.exceptions import ClientError
 
-from playdate import repo
+from playdate import cognito, repo
 
 Store = dict[str, Any]
 
@@ -60,7 +59,7 @@ def claims_context(user_id: str | None, email: str | None = None) -> Store | Non
 
 @pytest.fixture
 def db(monkeypatch: pytest.MonkeyPatch) -> Store:
-    store = {"users": {u["userId"]: copy.deepcopy(u) for u in USERS}, "events": {}, "invites": {}}
+    store = {"users": {u["userId"]: copy.deepcopy(u) for u in USERS}, "events": {}}
     by_id = {u["userId"]: u for u in USERS}
     store["events"]["e1"] = make_event("e1", FUTURE, [participant(by_id["lead"])])
     store["events"]["e2"] = make_event("e2", FUTURE2)
@@ -77,6 +76,13 @@ def db(monkeypatch: pytest.MonkeyPatch) -> Store:
     monkeypatch.setattr(
         repo, "put_event", lambda e, create=False: store["events"].__setitem__(e["id"], copy.deepcopy(e))
     )
+
+    def create_cognito_user(email: str) -> str:
+        if any(u["email"] == email for u in store["users"].values()):
+            raise cognito.UserExistsError(email)
+        return f"sub-{email}"
+
+    monkeypatch.setattr(cognito, "create_user", create_cognito_user)
     monkeypatch.setattr(repo, "delete_event", lambda eid: store["events"].pop(eid, None))
     monkeypatch.setattr(
         repo,
@@ -84,25 +90,4 @@ def db(monkeypatch: pytest.MonkeyPatch) -> Store:
         lambda: copy.deepcopy([e for e in store["events"].values() if e["startsAt"] >= repo.now_iso()]),
     )
 
-    def create_invite(invite: Store) -> None:
-        if invite["email"] in store["invites"]:
-            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "PutItem")
-        store["invites"][invite["email"]] = copy.deepcopy(invite)
-
-    monkeypatch.setattr(
-        repo, "get_invite", lambda email: copy.deepcopy(store["invites"].get(email))
-    )
-    monkeypatch.setattr(repo, "create_invite", create_invite)
-    monkeypatch.setattr(
-        repo,
-        "list_invites",
-        lambda: copy.deepcopy(sorted(store["invites"].values(), key=lambda i: i["email"])),
-    )
-    monkeypatch.setattr(
-        repo,
-        "mark_invite_used",
-        lambda email: email in store["invites"]
-        and store["invites"][email].setdefault("usedAt", "2026-06-01T00:00:00Z"),
-    )
-    monkeypatch.setattr(repo, "delete_invite", lambda email: store["invites"].pop(email, None))
     return store

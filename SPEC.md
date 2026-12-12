@@ -100,7 +100,7 @@ Vanilla HTML/CSS/JS (ES modules, no build step) in `web/`. Hash-based routing. A
 
 - Create Cognito user pool
 
-- Set up Cognito socials OIDP link (Google, Facebook)
+- ~~Set up Cognito socials OIDP link (Google, Facebook)~~ dropped; email + password only
 
 - Create login UI
 

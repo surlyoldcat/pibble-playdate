@@ -23,15 +23,8 @@ def test_level_is_read_from_record(db: Store) -> None:
     assert get_caller({"requestContext": claims_context("lead")})["level"] == "none"
 
 
-def test_first_call_creates_profile_and_uses_invite(db: Store) -> None:
-    db["invites"]["pat@example.com"] = {"email": "pat@example.com"}
+def test_first_call_creates_profile(db: Store) -> None:
     user = get_caller({"requestContext": claims_context("sub-123", "Pat@Example.com")})
     assert user["userId"] == "sub-123" and user["email"] == "pat@example.com"
     assert user["displayName"] == "" and user["level"] == "none" and user["isAdmin"] is False
     assert db["users"]["sub-123"]["addedAt"]
-    assert db["invites"]["pat@example.com"]["usedAt"]
-
-
-def test_first_call_without_invite_still_creates_profile(db: Store) -> None:
-    user = get_caller({"requestContext": claims_context("sub-456", "seeded@example.com")})
-    assert user["level"] == "none" and "sub-456" in db["users"]

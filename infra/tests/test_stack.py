@@ -42,14 +42,14 @@ def test_lambda(template: Template) -> None:
         {
             "Handler": "playdate.router.lambda_handler",
             "Runtime": "python3.13",
-            "Environment": {"Variables": {"TABLE_NAME": Match.any_value()}},
+            "Environment": {"Variables": Match.object_like({"TABLE_NAME": Match.any_value()})},
         },
     )
 
 
 def test_routes(template: Template) -> None:
     expected = {f"{m.value} {path}" for path, methods in ROUTES for m in methods}
-    assert len(expected) == 14
+    assert len(expected) == 12
     routes = template.find_resources("AWS::ApiGatewayV2::Route")
     actual = {r["Properties"]["RouteKey"] for r in routes.values()}
     assert actual == expected
@@ -140,7 +140,7 @@ def test_user_pool(template: Template) -> None:
                     "UserPoolTier": "LITE",
                     "UsernameAttributes": ["email"],
                     "AutoVerifiedAttributes": ["email"],
-                    "AdminCreateUserConfig": {"AllowAdminCreateUserOnly": False},
+                    "AdminCreateUserConfig": Match.object_like({"AllowAdminCreateUserOnly": True}),
                 }
             ),
             "DeletionPolicy": "Delete",
@@ -167,13 +167,25 @@ def test_user_pool_client(template: Template) -> None:
         template.has_output(name, {})
 
 
-def test_pre_sign_up_trigger(template: Template) -> None:
+def test_router_can_create_cognito_users(template: Template) -> None:
     template.has_resource_properties(
-        "AWS::Lambda::Function", {"Handler": "playdate.presignup.lambda_handler"}
+        "AWS::Lambda::Function",
+        {
+            "Handler": "playdate.router.lambda_handler",
+            "Environment": {"Variables": {"TABLE_NAME": Match.any_value(), "USER_POOL_ID": Match.any_value()}},
+        },
     )
     template.has_resource_properties(
-        "AWS::Cognito::UserPool", {"LambdaConfig": {"PreSignUp": Match.any_value()}}
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [Match.object_like({"Action": "cognito-idp:AdminCreateUser", "Effect": "Allow"})]
+                )
+            }
+        },
     )
+    template.has_resource_properties("AWS::Cognito::UserPool", {"LambdaConfig": Match.absent()})
 
 
 def test_jwt_authorizer_on_all_routes(template: Template) -> None:

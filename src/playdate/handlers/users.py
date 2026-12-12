@@ -1,17 +1,49 @@
+import re
 from typing import Any
 
-from playdate import repo
+from playdate import cognito, repo
 from playdate.responses import error, json_response
 from playdate.rules import LEVELS, compute_status
 from playdate.types import Item, Response
 
 MAX_DISPLAY_NAME = 50
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def list_users(caller: Item, params: dict[str, str], body: Any) -> Response:
     if not caller["isAdmin"]:
         return error(403, "Admin only")
     return json_response(200, repo.list_users())
+
+
+def create_user(caller: Item, params: dict[str, str], body: Any) -> Response:
+    if not caller["isAdmin"]:
+        return error(403, "Admin only")
+    if not isinstance(body, dict) or set(body) != {"email", "displayName", "level"}:
+        return error(400, 'Body must be {"email": ..., "displayName": ..., "level": ...}')
+    email = body["email"].strip().lower() if isinstance(body["email"], str) else ""
+    name = body["displayName"].strip() if isinstance(body["displayName"], str) else ""
+    if not EMAIL_RE.match(email):
+        return error(400, "Invalid email address")
+    if not 1 <= len(name) <= MAX_DISPLAY_NAME:
+        return error(400, f"Display name must be 1-{MAX_DISPLAY_NAME} characters")
+    if body["level"] not in LEVELS:
+        return error(400, 'Level must be "none", "wrangler" or "lead"')
+
+    try:
+        user_id = cognito.create_user(email)
+    except cognito.UserExistsError:
+        return error(409, f"A user with email {email} already exists")
+    user = {
+        "userId": user_id,
+        "displayName": name,
+        "email": email,
+        "addedAt": repo.now_iso(),
+        "level": body["level"],
+        "isAdmin": False,
+    }
+    repo.put_user(user)
+    return json_response(201, user)
 
 
 def get_me(caller: Item, params: dict[str, str], body: Any) -> Response:

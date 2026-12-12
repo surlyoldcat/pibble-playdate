@@ -28,12 +28,13 @@ button.danger { background: var(--warn); }
 button.small { padding: .2rem .6rem; font-size: .85rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 form label { display: block; margin-bottom: .75rem; font-weight: bold; }
-form input, form textarea { display: block; width: 100%; padding: .5rem; font: inherit; margin-top: .25rem; border: 1px solid var(--accent); border-radius: .3rem; }
+form input, form textarea, form select { display: block; width: 100%; padding: .5rem; font: inherit; margin-top: .25rem; border: 1px solid var(--accent); border-radius: .3rem; }
 ul.people { list-style: none; padding: 0; }
 ul.people li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
 .note { background: #fff4e5; border-left: 4px solid var(--bg2); padding: .5rem .75rem; margin: .75rem 0; }
 .error { max-width: 40rem; margin: 1rem auto 0; padding: .5rem .75rem; background: #fdecea; border-left: 4px solid var(--warn); color: var(--warn); }
 .badge.pending { background: var(--bg2); }
 ul.people li.pending { background: #fff4e5; padding-left: .5rem; padding-right: .5rem; }
+fieldset.new-user { border: 1px solid #ddd; border-radius: .4rem; margin: 0 0 .75rem; padding: .75rem .75rem 0; }
+.row-error { color: var(--warn); margin: 0 0 .75rem; }
 code { background: #f3f3f3; padding: .1rem .3rem; border-radius: .2rem; word-break: break-all; }
-footer { max-width: 40rem; margin: 2rem auto 1rem; padding: 0 1rem; font-size: .85rem; text-align: center; opacity: .75; }

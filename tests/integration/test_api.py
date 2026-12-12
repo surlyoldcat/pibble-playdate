@@ -167,26 +167,21 @@ def test_users_endpoints(api: ApiCall) -> None:
     assert api("PUT", "/users/newbie/level", "admin", {"level": "boss"})[0] == 400
 
 
-def test_invites_endpoints(api: ApiCall) -> None:
-    email = "pd34-invite-test@example.com"
-    status, invite = api("POST", "/invites", "admin", {"email": email})
-    assert status == 201 and invite["email"] == email
-    try:
-        assert api("POST", "/invites", "admin", {"email": email})[0] == 409
-        assert email in {i["email"] for i in api("GET", "/invites", "admin")[1]}
-        assert "PK" not in invite
-    finally:
-        assert api("DELETE", f"/invites/{email}", "admin")[0] == 204
-    assert email not in {i["email"] for i in api("GET", "/invites", "admin")[1]}
+def test_create_user_endpoint(api: ApiCall) -> None:
+    body = {"email": "pd-itest-admin@example.com", "displayName": "Dup", "level": "none"}
+    assert api("POST", "/users", "newbie", body)[0] == 403
+    assert api("POST", "/users", "admin", {**body, "level": "boss"})[0] == 400
+    if not API_URL:
+        status, user = api("POST", "/users", "admin", body)
+        assert status == 201 and user["email"] == body["email"] and "PK" not in user
+        assert user["userId"] in {u["userId"] for u in api("GET", "/users", "admin")[1]}
+    # Remote runs reuse the throwaway admin's address so no invitation email is sent.
+    assert api("POST", "/users", "admin", body)[0] == 409
 
 
 @pytest.mark.skipif(bool(API_URL), reason="needs Cognito tokens for a new user (PD-38)")
-def test_first_call_creates_profile_and_uses_invite(api: ApiCall) -> None:
-    assert api("POST", "/invites", "admin", {"email": "newcomer@example.com"})[0] == 201
+def test_first_call_creates_profile(api: ApiCall) -> None:
     status, me = api("GET", "/users/me", "newcomer")
     assert status == 200 and me["level"] == "none" and me["email"] == "newcomer@example.com"
-    invites = {i["email"]: i for i in api("GET", "/invites", "admin")[1]}
-    assert invites["newcomer@example.com"]["usedAt"]
-    assert api("DELETE", "/invites/newcomer@example.com", "admin")[0] == 409
     status, me = api("PUT", "/users/me", "newcomer", {"displayName": "Nova"})
     assert status == 200 and api("GET", "/users/me", "newcomer")[1]["displayName"] == "Nova"
