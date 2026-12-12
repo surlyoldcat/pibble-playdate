@@ -33,7 +33,7 @@ These were created by hand. If you move them to code later, use a small, separat
 **Deploy role** (`PlayDateDeployRole`)
 - Trust policy: `sts:AssumeRoleWithWebIdentity` from the OIDC provider, with these conditions:
   - `token.actions.githubusercontent.com:aud` = `sts.amazonaws.com`
-  - `token.actions.githubusercontent.com:sub` = `repo:surlyoldcat/pibble-playdate:ref:refs/heads/main`. If you use a GitHub environment (section 4), the subject becomes `repo:surlyoldcat/pibble-playdate:environment:<name>`.
+  - `token.actions.githubusercontent.com:sub` = `repo:surlyoldcat@13999564/pibble-playdate@1488877791:ref:refs/heads/main`. This repo uses GitHub's immutable subject format (owner and repo IDs included); check it with `gh api repos/surlyoldcat/pibble-playdate/actions/oidc/customization/sub`. The plain `repo:surlyoldcat/pibble-playdate:...` form does not match and fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity". If you use a GitHub environment (section 4), the suffix becomes `:environment:<name>`.
 - Max session: 1 hour is plenty.
 
 **Deploy role permissions**
