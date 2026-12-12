@@ -29,6 +29,7 @@ button.small { padding: .2rem .6rem; font-size: .85rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 form label { display: block; margin-bottom: .75rem; font-weight: bold; }
 form input, form textarea, form select { display: block; width: 100%; padding: .5rem; font: inherit; margin-top: .25rem; border: 1px solid var(--accent); border-radius: .3rem; }
+form input[readonly] { background: #f3f3f3; color: inherit; }
 ul.people { list-style: none; padding: 0; }
 ul.people li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
 .note { background: #fff4e5; border-left: 4px solid var(--bg2); padding: .5rem .75rem; margin: .75rem 0; }
