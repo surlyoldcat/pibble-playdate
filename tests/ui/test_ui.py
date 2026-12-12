@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Browser, Dialog, Page, Route, expect
 
 from tests.cognito_users import CognitoUsers
 from tests.ui.conftest import SITE_URL, ApiCall, act_as
@@ -53,6 +53,43 @@ def test_join_and_leave(users: CognitoUsers, page: Page, make_event: MakeEvent) 
     page.click("#leave")
     expect(page.locator("#signup")).to_be_visible()
     expect(page.locator("ul.people li")).to_have_count(0)
+
+
+def test_join_and_leave_ask_for_confirmation(
+    users: CognitoUsers, browser: Browser, make_event: MakeEvent
+) -> None:
+    event = make_event()
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        answer = {"accept": False}
+        prompts: list[str] = []
+
+        def on_dialog(dialog: Dialog) -> None:
+            prompts.append(dialog.message)
+            dialog.accept() if answer["accept"] else dialog.dismiss()
+
+        page.on("dialog", on_dialog)
+        page.goto(SITE_URL)
+        act_as(page, users, "sam")
+        open_event(page, event)
+
+        page.click("#signup")
+        expect(page.locator("#signup")).to_be_visible()
+        expect(page.locator("ul.people li")).to_have_count(0)
+        assert prompts[-1].startswith(f'Sign up for "{event["title"]}" on ')
+
+        answer["accept"] = True
+        page.click("#signup")
+        expect(page.locator("#leave")).to_be_visible()
+
+        answer["accept"] = False
+        page.click("#leave")
+        expect(page.locator("#leave")).to_be_visible()
+        assert prompts[-1].startswith(f'Remove yourself from "{event["title"]}" on ')
+        expect(page.locator("ul.people li", has_text="Sam Chen")).to_be_visible()
+    finally:
+        context.close()
 
 
 def test_level_none_cannot_join(users: CognitoUsers, page: Page, make_event: MakeEvent) -> None:

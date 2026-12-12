@@ -17,4 +17,4 @@ Epic PD-24. Story PD-43 (requirements). Phase 4 complete as of 2026-12-12 (PD-42
 ## Tickets
 - [x] PD-44 SMTP credentials setup (Rick)
 - [ ] PD-45 Streams notifier + email content. Branch PD-45-email-notifier. Deployed 2026-12-12; synthetic REMOVE test sent 1 email to Rick (SMTP login from AWS OK, PT formatting OK). Events now store `createdBy`; INSERT by a SKIP_EMAIL_DOMAINS (example.com) user sends nothing, so remote test runs don't email real users. infra/app.py exits if SMTP_USER/SMTP_FROM unset (source .env before cdk).
-- Rick received the test email. Remote integration + UI tests passed; notifier processed 107 records, sent 0 emails. Remaining: PR.
+- Rick received the test email. Remote integration + UI tests passed; notifier processed 107 records, sent 0 emails. PR #27 opened.
