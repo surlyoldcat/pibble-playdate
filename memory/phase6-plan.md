@@ -5,8 +5,8 @@ Rick's process: one ticket at a time; open the PR, then wait for his approval/me
 
 ## Tickets
 - [x] PD-47 Confirm prompt on event sign up / remove me. Branch PD-47-confirm-signup. Native confirm() like delete-event. UI tests pass vs local site (start-web.sh -> deployed API). Web change not deployed yet. PR #28 merged.
-- [ ] PD-48 Location read-only, fixed value "BAS". Branch PD-48-location-readonly. UI only (API still accepts any location); editing an old event sets it to BAS. PR open, waiting on Rick.
-- [ ] PD-49 New event default time: 3 days ahead at 10:00 AM PT
+- [x] PD-48 Location read-only, fixed value "BAS". Branch PD-48-location-readonly. UI only (API still accepts any location); editing an old event sets it to BAS. PR #29 merged.
+- [ ] PD-49 New event default time: 3 days ahead at 10:00 AM PT. Branch PD-49-default-event-time. PR open, waiting on Rick. Deploy (web) after PD-49 merges (Rick held deploy until then).
 
 ## Notes
 - Jira workflow has only To Do / In Progress / Done: keep In Progress while the PR is open, move to Done after merge.
