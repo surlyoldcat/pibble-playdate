@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Any
 
@@ -10,14 +11,17 @@ from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_lambda as _lambda
+from aws_cdk import aws_lambda_event_sources as event_sources
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_s3_deployment as s3deploy
+from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
 SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 LOCAL_SITE_URL = "http://localhost:8000/"
 COGNITO_DOMAIN_PREFIX = "pibble-playdate"
+SMTP_PASSWORD_PARAM = "/playdate/smtp-password"
 
 ROUTES = [
     ("/events", [apigw.HttpMethod.GET, apigw.HttpMethod.POST]),
@@ -50,6 +54,7 @@ class PlayDateStack(Stack):
                 point_in_time_recovery_enabled=False
             ),
             removal_policy=RemovalPolicy.DESTROY,
+            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
         )
         table.add_global_secondary_index(
             index_name="GSI1",
@@ -91,6 +96,42 @@ class PlayDateStack(Stack):
         )
         site_origin = f"https://{distribution.distribution_domain_name}"
         site_url = f"{site_origin}/"
+
+        notifier_fn = _lambda.Function(
+            self,
+            "NotifierFunction",
+            runtime=_lambda.Runtime.PYTHON_3_13,
+            handler="playdate.notifier.lambda_handler",
+            code=code,
+            memory_size=256,
+            timeout=Duration.seconds(60),
+            environment={
+                "TABLE_NAME": table.table_name,
+                "SITE_URL": site_url,
+                "SMTP_USER": os.environ.get("SMTP_USER", ""),
+                "SMTP_FROM": os.environ.get("SMTP_FROM", ""),
+                "SMTP_PASSWORD_PARAM": SMTP_PASSWORD_PARAM,
+                "SKIP_EMAIL_DOMAINS": "example.com",
+            },
+        )
+        table.grant_read_data(notifier_fn)
+        ssm.StringParameter.from_secure_string_parameter_attributes(
+            self, "SmtpPassword", parameter_name=SMTP_PASSWORD_PARAM
+        ).grant_read(notifier_fn)
+        notifier_fn.add_event_source(
+            event_sources.DynamoEventSource(
+                table,
+                starting_position=_lambda.StartingPosition.LATEST,
+                batch_size=10,
+                retry_attempts=2,
+                report_batch_item_failures=True,
+                filters=[
+                    _lambda.FilterCriteria.filter(
+                        {"dynamodb": {"Keys": {"PK": {"S": _lambda.FilterRule.begins_with("EVENT#")}}}}
+                    )
+                ],
+            )
+        )
         user_pool = cognito.UserPool(
             self,
             "UserPool",

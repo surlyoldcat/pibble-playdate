@@ -11,7 +11,7 @@ Epic PD-23. AUTH.md design notes were deleted 2026-12-10 at user request (recomm
 - [x] PD-37 Admin UI: invites + pending users - after PD-34, PD-36 (deployed 2026-12-10; PR #24; invited + uninvited flows verified by user). Test invite addresses are listed in the PD-37 ticket description.
 - [x] PD-38 Seeding + integration/UI tests on Cognito identities - after PD-35, PD-36 (deployed 2026-12-10; merged). Old non-sub profiles + 2 events deleted; user seeded as admin (lead) via seed_admin.py.
 - [-] PD-40 Facebook sign-in: DROPPED 2026-12-11 (Rick decided no Meta login)
-- [ ] PD-42 Cognito-only login, branch PD-42-cognito-only-login. Code done 2026-12-12 (POST /users -> cognito.create_user + profile; Add users screen #/add-users; invites/presignup removed; self sign-up off). Deployed 2026-12-12; INVITE# items deleted. Remote integration + UI tests passed 2026-12-12. Remaining: commit + PR.
+- [ ] PD-42 Cognito-only login, branch PD-42-cognito-only-login. Code done 2026-12-12 (POST /users -> cognito.create_user + profile; Add users screen #/add-users; invites/presignup removed; self sign-up off). Deployed 2026-12-12; INVITE# items deleted. Remote integration + UI tests passed 2026-12-12. PR #26 opened.
 
 ## Notes
 - CDK/pytest in infra need `JSII_RUNTIME_PACKAGE_CACHE=disabled` (~/.cache is group-writable, jsii refuses its package cache).

@@ -218,3 +218,45 @@ def test_invitation_email_links_to_site(template: Template) -> None:
             )
         },
     )
+
+
+def test_notifier(template: Template) -> None:
+    template.has_resource_properties(
+        "AWS::DynamoDB::Table", {"StreamSpecification": {"StreamViewType": "NEW_AND_OLD_IMAGES"}}
+    )
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {
+            "Handler": "playdate.notifier.lambda_handler",
+            "Environment": {
+                "Variables": Match.object_like(
+                    {
+                        "SMTP_PASSWORD_PARAM": "/playdate/smtp-password",
+                        "SKIP_EMAIL_DOMAINS": "example.com",
+                        "SITE_URL": Match.any_value(),
+                    }
+                )
+            },
+        },
+    )
+    template.has_resource_properties(
+        "AWS::Lambda::EventSourceMapping",
+        {
+            "StartingPosition": "LATEST",
+            "MaximumRetryAttempts": 2,
+            "FunctionResponseTypes": ["ReportBatchItemFailures"],
+            "FilterCriteria": {
+                "Filters": [{"Pattern": '{"dynamodb":{"Keys":{"PK":{"S":[{"prefix":"EVENT#"}]}}}}'}]
+            },
+        },
+    )
+    template.has_resource_properties(
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [Match.object_like({"Action": Match.array_with(["ssm:GetParameter"])})]
+                )
+            }
+        },
+    )
