@@ -2,7 +2,6 @@ import argparse
 import os
 
 import boto3
-
 from seeding import create_user, find_user_sub, profile_item, stack_output
 
 TEST_USERS = [
